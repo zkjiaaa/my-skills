@@ -1,0 +1,102 @@
+<#
+.SYNOPSIS
+Validate skills.manifest.json and all Skill directories in this repository.
+#>
+[CmdletBinding()]
+param()
+
+Set-StrictMode -Version Latest
+$ErrorActionPreference = "Stop"
+
+$RepoRoot = (Resolve-Path (Join-Path $PSScriptRoot "..")).Path
+$ManifestPath = Join-Path $RepoRoot "skills.manifest.json"
+$SkillsRoot = Join-Path $RepoRoot "skills"
+
+$errors = New-Object System.Collections.Generic.List[string]
+$warnings = New-Object System.Collections.Generic.List[string]
+
+if (-not (Test-Path -LiteralPath $ManifestPath)) {
+    throw "Manifest not found: $ManifestPath"
+}
+
+$manifestText = [System.IO.File]::ReadAllText($ManifestPath, [System.Text.Encoding]::UTF8)
+$manifest = $manifestText | ConvertFrom-Json
+
+$registeredNames = @{}
+
+foreach ($entry in $manifest.skills) {
+    $name = $entry.name
+    if ([string]::IsNullOrWhiteSpace($name)) {
+        $errors.Add("Manifest contains a skill entry with empty 'name'.")
+        continue
+    }
+    if ($registeredNames.ContainsKey($name)) {
+        $errors.Add("Duplicate skill name in manifest: '$name'.")
+    }
+    $registeredNames[$name] = $true
+
+    $skillDir = Join-Path $RepoRoot ($entry.path -replace "/", "\")
+    if (-not (Test-Path -LiteralPath $skillDir -PathType Container)) {
+        $errors.Add("[$name] Directory not found: $skillDir")
+        continue
+    }
+
+    if (Test-Path -LiteralPath (Join-Path $skillDir ".git")) {
+        $errors.Add("[$name] Nested .git directory detected inside skill folder. Remove it before committing.")
+    }
+
+    $skillMd = Join-Path $skillDir "SKILL.md"
+    if (-not (Test-Path -LiteralPath $skillMd -PathType Leaf)) {
+        $errors.Add("[$name] Missing SKILL.md")
+    } else {
+        $bytes = [System.IO.File]::ReadAllBytes($skillMd)
+        if ($bytes.Length -ge 3 -and $bytes[0] -eq 0xEF -and $bytes[1] -eq 0xBB -and $bytes[2] -eq 0xBF) {
+            $errors.Add("[$name] SKILL.md contains a UTF-8 BOM, which can break YAML frontmatter parsing.")
+        }
+
+        $content = [System.IO.File]::ReadAllText($skillMd, [System.Text.Encoding]::UTF8)
+        if ($content -notmatch '(?s)\A---\r?\n(.*?)\r?\n---') {
+            $errors.Add("[$name] SKILL.md is missing valid YAML frontmatter delimited by '---'.")
+        } else {
+            $frontmatter = $Matches[1]
+            if ($frontmatter -notmatch '(?m)^name:\s*\S+') {
+                $errors.Add("[$name] SKILL.md frontmatter is missing 'name'.")
+            }
+            if ($frontmatter -notmatch '(?m)^description:\s*\S+') {
+                $errors.Add("[$name] SKILL.md frontmatter is missing 'description'.")
+            }
+        }
+    }
+
+    if (-not $entry.targets -or $entry.targets.Count -eq 0) {
+        $warnings.Add("[$name] No sync targets configured in manifest.")
+    } else {
+        foreach ($t in $entry.targets) {
+            if (-not $manifest.targets.PSObject.Properties[$t]) {
+                $errors.Add("[$name] Unknown target '$t' (not defined in manifest.targets).")
+            }
+        }
+    }
+}
+
+if (Test-Path -LiteralPath $SkillsRoot -PathType Container) {
+    Get-ChildItem -LiteralPath $SkillsRoot -Directory | ForEach-Object {
+        if (-not $registeredNames.ContainsKey($_.Name)) {
+            $warnings.Add("Unregistered directory under skills/: '$($_.Name)' (not listed in skills.manifest.json).")
+        }
+    }
+}
+
+foreach ($w in $warnings) {
+    Write-Warning $w
+}
+
+if ($errors.Count -gt 0) {
+    foreach ($e in $errors) {
+        Write-Error $e
+    }
+    exit 1
+}
+
+Write-Output "Validation passed: $($manifest.skills.Count) skill(s) checked, 0 errors, $($warnings.Count) warning(s)."
+exit 0

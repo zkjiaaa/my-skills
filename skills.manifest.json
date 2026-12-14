@@ -1,0 +1,18 @@
+{
+  "version": 1,
+  "targets": {
+    "gemini": "~/.gemini/config/skills",
+    "agents": "~/.agents/skills",
+    "codex": "~/.codex/skills"
+  },
+  "skills": [
+    {
+      "name": "codex-collab-workflow",
+      "path": "skills/codex-collab-workflow",
+      "targets": [
+        "gemini"
+      ],
+      "notes": "双模型协作开发与审校工作流（主 Agent + Codex CLI）"
+    }
+  ]
+}
