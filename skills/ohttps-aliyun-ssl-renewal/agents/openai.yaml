@@ -1,0 +1,4 @@
+interface:
+  display_name: "OHTTPS 与阿里云证书续期迁移"
+  short_description: "续期并上传证书，迁移阿里云与服务器部署，保留旧证书并核验线上 TLS"
+  default_prompt: "使用 $ohttps-aliyun-ssl-renewal 完成本次 OHTTPS 证书续期、阿里云账号上传和已部署服务迁移，保留旧证书及配置备份，并报告线上核验结果。"

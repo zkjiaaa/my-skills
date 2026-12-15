@@ -1,0 +1,6 @@
+interface:
+  display_name: "版本更新留档"
+  short_description: "记录版本范围并同步对应飞书群，MyLevis 桌面正式版补官网日志"
+  default_prompt: "使用 $version-update-log 记录本次版本更新；知无不言主站正式服更新后通知知无不言系统群；当前 OA/管理后台正式服更新完成后同步通知同城会系统和 MyLevis系统开发群；MyLevis 独立正式版本通知开发群，桌面正式版同步填充官网更新日志。"
+policy:
+  allow_implicit_invocation: true

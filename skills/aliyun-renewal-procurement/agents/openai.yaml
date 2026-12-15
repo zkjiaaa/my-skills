@@ -1,0 +1,4 @@
+interface:
+  display_name: "阿里云续费巡查与采购汇报"
+  short_description: "巡查阿里云账号待续费资源，去重回填飞书待采购清单并生成带单条链接的汇报"
+  default_prompt: "使用 $aliyun-renewal-procurement 巡查我们阿里云账号未来30天待续费资源，去重登记到待采购清单，并生成带单条记录链接的采购汇报。"

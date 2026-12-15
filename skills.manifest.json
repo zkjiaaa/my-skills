@@ -13,6 +13,47 @@
         "gemini"
       ],
       "notes": "双模型协作开发与审校工作流（主 Agent + Codex CLI）"
+    },
+    {
+      "name": "feishu-milestone-sync",
+      "path": "skills/feishu-milestone-sync",
+      "targets": [
+        "gemini"
+      ],
+      "notes": "飞书里程碑与需求精简同步规范（含 MyLevis系统开发 等群约定）"
+    },
+    {
+      "name": "oa-task-create",
+      "path": "skills/oa-task-create",
+      "targets": [
+        "gemini"
+      ],
+      "notes": "公司 OA（activity-admin.wearesellers.com）创建任务 4 段式规范"
+    },
+    {
+      "name": "version-update-log",
+      "path": "skills/version-update-log",
+      "targets": [
+        "gemini",
+        "codex"
+      ],
+      "notes": "版本更新留档、飞书更新完成通知与 MyLevis 桌面正式版官网更新日志"
+    },
+    {
+      "name": "aliyun-renewal-procurement",
+      "path": "skills/aliyun-renewal-procurement",
+      "targets": [
+        "codex"
+      ],
+      "notes": "阿里云多账号到期续费巡查与飞书待采购清单登记汇报"
+    },
+    {
+      "name": "ohttps-aliyun-ssl-renewal",
+      "path": "skills/ohttps-aliyun-ssl-renewal",
+      "targets": [
+        "codex"
+      ],
+      "notes": "OHTTPS SSL 证书续期、阿里云上传及 ECS/轻量服务器部署迁移"
     }
   ]
 }
