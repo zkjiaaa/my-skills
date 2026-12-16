@@ -23,6 +23,14 @@
       "notes": "飞书里程碑与需求精简同步规范（含 MyLevis系统开发 等群约定）"
     },
     {
+      "name": "feishu-wiki-sync",
+      "path": "skills/feishu-wiki-sync",
+      "targets": [
+        "gemini"
+      ],
+      "notes": "本地 Markdown 知识包同步至飞书知识库规范（原生 XML 写入、Mermaid 与图片/附件同步）"
+    },
+    {
       "name": "oa-task-create",
       "path": "skills/oa-task-create",
       "targets": [
@@ -38,6 +46,15 @@
         "codex"
       ],
       "notes": "版本更新留档、飞书更新完成通知与 MyLevis 桌面正式版官网更新日志"
+    },
+    {
+      "name": "product-research-report",
+      "path": "skills/product-research-report",
+      "targets": [
+        "gemini",
+        "codex"
+      ],
+      "notes": "SaaS/B2B 单品深度产品调研规范：一手官网与真后台取证、6 段式产品解剖结构、真实界面截图与零格式缺陷验收"
     },
     {
       "name": "aliyun-renewal-procurement",
