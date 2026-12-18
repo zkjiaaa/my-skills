@@ -88,7 +88,7 @@ git commit -m "feat(collab-dev-workflow): ..."
 | `gitee` | `streamable-http` | Windows / macOS | Gitee 官方 MCP | `gitee_token` / `GITEE_MCP_TOKEN` |
 | `openpencil` | `streamable-http` | Windows / macOS | OpenPencil 远程设计 MCP | `openpencil_token` / `OPENPENCIL_MCP_TOKEN` |
 | `codegraph` | `stdio` | Windows / macOS | 本地代码图谱索引 | Node.js + 自动 `npm i -g @colbymchenry/codegraph` |
-| `windows-computer-use` | `stdio` | 仅 Windows | 后台安全桌面自动化子集 | `uv`（或 Python 3.12+）自动建 venv + `windows-computer-use-mcp==0.4.3`（macOS 自动跳过） |
+| `cua-driver` | `stdio` | Windows / macOS | 跨平台后台桌面自动化 MCP（`trycua/cua`） | 自动调用官方脚本静默安装独立 Rust 二进制并关闭遥测（macOS 需授辅助功能/录屏权限） |
 
 > 注：公司内部 `twzg-oa-tasks` 等私有 MCP 不纳入仓库托管清单；若本机原配置里已有这些服务器，脚本会原样保留不会覆盖删除。本地凭据可存放在 `~/.mcpproxy/mcp-secrets.local.json`（参考 `skills/mcpproxy-setup/assets/mcp-secrets.example.json`），严禁提交进 Git。
 

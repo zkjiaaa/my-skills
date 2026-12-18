@@ -80,7 +80,7 @@
         "codex",
         "agents"
       ],
-      "notes": "Windows / macOS 跨平台 MCPProxy 一键部署、上游 MCP（gitee/openpencil/codegraph/windows-computer-use）配置、开机自启与客户端接入"
+      "notes": "Windows / macOS 跨平台 MCPProxy 选择性部署、上游 MCP（gitee/openpencil/codegraph/cua-driver）配置、开机自启与客户端接入"
     }
   ]
 }

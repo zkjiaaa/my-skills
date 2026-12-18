@@ -175,6 +175,34 @@ get_installed_version() {
   "$bin" --version 2>&1 | sed -nE 's/.*(v[0-9]+\.[0-9]+\.[0-9]+([+-][A-Za-z0-9.-]+)?).*/\1/p' | head -n 1 || true
 }
 
+find_cua_driver_bin() {
+  local candidates=(
+    "${HOME}/.local/bin/cua-driver"
+    "/opt/homebrew/bin/cua-driver"
+    "/usr/local/bin/cua-driver"
+  )
+  local p
+  for p in "${candidates[@]}"; do
+    if [ -x "$p" ]; then
+      echo "$p"
+      return 0
+    fi
+  done
+  if command -v cua-driver >/dev/null 2>&1; then
+    command -v cua-driver
+    return 0
+  fi
+  return 1
+}
+
+get_cua_driver_version() {
+  local bin="$1"
+  if [ -z "$bin" ] || [ ! -x "$bin" ]; then
+    return 0
+  fi
+  "$bin" --version 2>&1 | sed -nE 's/.*([0-9]+\.[0-9]+\.[0-9]+([+-][A-Za-z0-9.-]+)?).*/\1/p' | head -n 1 || true
+}
+
 mask_secret() {
   local val="$1"
   local len="${#val}"
@@ -289,10 +317,12 @@ show_status() {
   printf "  LaunchAgent : %s\n" "$plist_str"
 
   section "Managed Upstream Servers (macOS Manifest)"
-  local npm_root=""
+  local npm_root="" cua_bin="" cua_ver=""
   if [ -n "$NPM_BIN" ]; then
     npm_root="$("$NPM_BIN" root -g 2>/dev/null | head -n 1 || true)"
   fi
+  cua_bin="$(find_cua_driver_bin || true)"
+  cua_ver="$(get_cua_driver_version "$cua_bin")"
 
   "$NODE_BIN" -e '
 const fs = require("fs");
@@ -300,6 +330,8 @@ const path = require("path");
 const manifest = JSON.parse(fs.readFileSync(process.argv[1], "utf8"));
 const cfgPath = process.argv[2];
 const npmRoot = process.argv[3];
+const cuaBin = process.argv[4];
+const cuaVer = process.argv[5];
 let existingServers = [];
 if (fs.existsSync(cfgPath)) {
   const cfg = JSON.parse(fs.readFileSync(cfgPath, "utf8"));
@@ -324,6 +356,8 @@ for (const srv of manifest.servers || []) {
   if (srv.installer === "npm-global") {
     const full = npmRoot && srv.entrypoint_rel ? path.join(npmRoot, srv.entrypoint_rel) : "";
     dep = (full && fs.existsSync(full)) ? "installed" : "missing";
+  } else if (srv.installer === "cua-driver") {
+    dep = cuaBin ? (cuaVer ? `installed (v${cuaVer})` : "installed") : "missing";
   } else if (srv.auth) {
     const raw = (match && match.headers && match.headers.Authorization) || "";
     const tok = stripBearer(raw);
@@ -335,7 +369,7 @@ const extras = existingServers.filter((s) => s && s.name && !managedNames.includ
 if (extras.length > 0) {
   console.log("\n  Extra local servers preserved: " + extras.join(", "));
 }
-' "$MANIFEST_PATH" "$CONFIG_PATH" "$npm_root"
+' "$MANIFEST_PATH" "$CONFIG_PATH" "$npm_root" "$cua_bin" "$cua_ver"
 
   section "Client Integrations"
   local ag_path="${HOME}/.gemini/antigravity/mcp_config.json"
@@ -738,6 +772,41 @@ $NPM_SERVERS
 EOF
 fi
 
+CUA_BIN="$(find_cua_driver_bin || true)"
+CUA_NEEDED="$("$NODE_BIN" -e '
+const m = JSON.parse(require("fs").readFileSync(process.argv[1], "utf8"));
+const selected = (process.argv[2] || "").split(",").filter(Boolean);
+const srv = (m.servers || []).find((s) => s && s.installer === "cua-driver" && selected.includes(s.name));
+if (srv) console.log((srv.macos_installer_url || "https://cua.ai/driver/install.sh") + "\t" + (srv.disable_telemetry !== false ? "1" : "0"));
+' "$MANIFEST_PATH" "$SELECTED_SERVERS_CSV")"
+
+if [ -n "$CUA_NEEDED" ] && [ "$SKIP_DEPS" -eq 0 ]; then
+  CUA_INSTALL_URL="$(printf "%s" "$CUA_NEEDED" | cut -f1)"
+  CUA_DISABLE_TEL="$(printf "%s" "$CUA_NEEDED" | cut -f2)"
+  if [ -z "$CUA_BIN" ]; then
+    if [ "$DRY_RUN" -eq 1 ]; then
+      plan "Would download and run ${CUA_INSTALL_URL} --no-connect --no-test"
+    else
+      info "Installing cua-driver via official macOS installer (--no-connect --no-test)..."
+      CUA_TMP="$(mktemp)"
+      curl -fsSL "$CUA_INSTALL_URL" -o "$CUA_TMP"
+      bash "$CUA_TMP" --no-connect --no-test
+      rm -f "$CUA_TMP"
+      CUA_BIN="$(find_cua_driver_bin || true)"
+      if [ -z "$CUA_BIN" ]; then
+        err "cua-driver installed, but binary could not be located."
+        exit 1
+      fi
+      ok "Installed cua-driver (v$(get_cua_driver_version "$CUA_BIN")) at ${CUA_BIN}"
+    fi
+  else
+    ok "cua-driver already installed (v$(get_cua_driver_version "$CUA_BIN")) at ${CUA_BIN}"
+  fi
+  if [ "$DRY_RUN" -eq 0 ] && [ -n "$CUA_BIN" ] && [ "$CUA_DISABLE_TEL" = "1" ]; then
+    "$CUA_BIN" telemetry disable >/dev/null 2>&1 || true
+  fi
+fi
+
 # ---------------------------------------------------------------------------
 # Step 4: Write ~/.mcpproxy/mcp_config.json (Upsert Managed Servers)
 # ---------------------------------------------------------------------------
@@ -760,6 +829,7 @@ const nodeBin = process.argv[6];
 const npmRoot = process.argv[7];
 const dryRun = process.argv[8] === "1";
 const selectedServers = (process.argv[9] || "").split(",").filter(Boolean);
+const cuaBin = process.argv[10] || "";
 
 const manifest = JSON.parse(fs.readFileSync(manifestPath, "utf8"));
 const secrets = JSON.parse(fs.readFileSync(secretsPath, "utf8")).secrets;
@@ -911,6 +981,27 @@ for (const srv of manifest.servers || []) {
     if (srv.env && Object.keys(srv.env).length > 0) entry.env = srv.env;
     managedEntries.push(entry);
     console.log(`[OK]   Server \x27${srv.name}\x27: stdio configured via ${nodeBin}`);
+  } else if (srv.protocol === "stdio" && srv.installer === "cua-driver") {
+    const cmdTarget = cuaBin || path.join(process.env.HOME || "", ".local/bin/cua-driver");
+    let enabled = srv.enabled !== false;
+    if (!dryRun && (!cmdTarget || !fs.existsSync(cmdTarget))) {
+      console.log(`[WARN] Server \x27${srv.name}\x27: cua-driver binary missing at \x27${cmdTarget}\x27. Marking disabled.`);
+      enabled = false;
+    }
+    const entry = {
+      quarantined: false,
+      name: srv.name,
+      protocol: "stdio",
+      command: cmdTarget,
+      args: Array.isArray(srv.args) ? srv.args : ["mcp"],
+      working_dir: process.env.HOME,
+      oauth: null,
+      enabled,
+      created,
+      updated: nowIso
+    };
+    managedEntries.push(entry);
+    console.log(`[OK]   Server \x27${srv.name}\x27: stdio configured via ${cmdTarget}`);
   }
 }
 
@@ -926,7 +1017,7 @@ if (dryRun) {
   fs.writeFileSync(configPath, JSON.stringify(cfg, null, 2) + "\n", { encoding: "utf8", mode: 0o600 });
   console.log(`[OK]   Wrote ${configPath} (${cfg.mcpServers.length} server(s))`);
 }
-' "$MANIFEST_PATH" "$SECRETS_TMP" "$CONFIG_PATH" "$DATA_DIR" "$LISTEN_ADDR" "$NODE_BIN" "$NPM_ROOT" "$DRY_RUN" "$SELECTED_SERVERS_CSV"
+' "$MANIFEST_PATH" "$SECRETS_TMP" "$CONFIG_PATH" "$DATA_DIR" "$LISTEN_ADDR" "$NODE_BIN" "$NPM_ROOT" "$DRY_RUN" "$SELECTED_SERVERS_CSV" "$CUA_BIN"
 
 # ---------------------------------------------------------------------------
 # Step 5: macOS LaunchAgent Auto-Start (Interactive Prompt)
@@ -1166,6 +1257,13 @@ else
   if [ "$READY" -eq 1 ]; then
     ok "MCPProxy is ONLINE at http://${LISTEN_ADDR}"
     if [ -n "$PROXY_BIN" ] && [ -x "$PROXY_BIN" ]; then
+      case ",${SELECTED_SERVERS_CSV}," in
+        *,cua-driver,*)
+          sleep 3
+          "$PROXY_BIN" upstream approve cua-driver get_window_state check_for_update >/dev/null 2>&1 || true
+          info "macOS tip: run 'cua-driver permissions status' and grant Accessibility & Screen Recording permissions to CuaDriver.app if prompted."
+          ;;
+      esac
       echo ""
       "$PROXY_BIN" upstream list || true
     fi

@@ -6,9 +6,9 @@ mcpproxy/servers.manifest.json, with optional startup and client integrations.
 .DESCRIPTION
 Designed for new Windows machine bootstrap and idempotent re-runs:
 1. Installs or upgrades MCPProxy from GitHub Releases (smart-mcp-proxy/mcpproxy-go).
-2. Installs local runtime dependencies:
+2. Installs selected local runtime dependencies:
    - npm global package @colbymchenry/codegraph (for codegraph MCP)
-   - isolated Python venv + windows-computer-use-mcp==0.4.3 + background.py
+   - cua-driver Rust native binary via official installer (for cua-driver MCP)
 3. Resolves secrets from local untracked files (mcp-secrets.local.json / .env),
    environment variables, existing mcp_config.json, or interactive prompts.
    Generates a random cryptographically secure api_key for MCPProxy on new machines.
@@ -200,6 +200,36 @@ function Get-InstalledMcpProxyVersion([string]$ExePath) {
     try {
         $out = (& $ExePath --version 2>&1) -join "`n"
         if ($out -match '(v\d+\.\d+\.\d+(?:[-+][A-Za-z0-9\.-]+)?)') {
+            return $Matches[1]
+        }
+    } catch {
+        return $null
+    }
+    return $null
+}
+
+function Find-CuaDriverExe {
+    $candidates = @(
+        (Join-Path $env:LOCALAPPDATA "Programs\Cua\cua-driver\bin\cua-driver.exe"),
+        (Join-Path $env:USERPROFILE ".cua-driver\current\cua-driver.exe")
+    )
+    foreach ($p in $candidates) {
+        if ($p -and (Test-Path -LiteralPath $p)) {
+            return $p
+        }
+    }
+    $cmd = Get-Command "cua-driver.exe" -ErrorAction SilentlyContinue
+    if ($cmd) { return $cmd.Source }
+    return $null
+}
+
+function Get-InstalledCuaDriverVersion([string]$ExePath) {
+    if (-not $ExePath -or -not (Test-Path -LiteralPath $ExePath)) {
+        return $null
+    }
+    try {
+        $out = (& $ExePath --version 2>&1) -join "`n"
+        if ($out -match '(\d+\.\d+\.\d+(?:[-+][A-Za-z0-9\.-]+)?)') {
             return $Matches[1]
         }
     } catch {
@@ -720,12 +750,11 @@ function Show-Status {
             $entryRel = ([string](Get-Prop $srv "entrypoint_rel" "")) -replace '/', '\'
             $entryFull = if ($npmRoot -and $entryRel) { Join-Path $npmRoot $entryRel } else { "" }
             $depState = if ($entryFull -and (Test-Path -LiteralPath $entryFull)) { "installed" } else { "missing" }
-        } elseif ($installer -eq "python-venv") {
-            $sub = [string](Get-Prop $srv "target_subdir" $srv.name)
-            $venvPy = Join-Path $DataDir "$sub\venv\Scripts\python.exe"
-            $scriptTarget = Join-Path $DataDir "$sub\$(Get-Prop $srv 'script_name' 'background.py')"
-            if ((Test-Path -LiteralPath $venvPy) -and (Test-Path -LiteralPath $scriptTarget)) {
-                $depState = "installed"
+        } elseif ($installer -eq "cua-driver") {
+            $cuaExe = Find-CuaDriverExe
+            if ($cuaExe) {
+                $cuaVer = Get-InstalledCuaDriverVersion $cuaExe
+                $depState = if ($cuaVer) { "installed (v$cuaVer)" } else { "installed" }
             } else {
                 $depState = "missing"
             }
@@ -1081,105 +1110,56 @@ foreach ($srv in $availableServers) {
             continue
         }
 
-        if ($installer -eq "python-venv") {
-            $pkg = [string]$srv.package
-            $pkgVer = [string]$srv.package_version
-            $pyVer = [string](Get-Prop $srv "python_version" "3.12")
-            $srcScriptRel = [string]$srv.source_script
-            $srcScriptFull = Join-Path $SkillRoot ($srcScriptRel -replace '/', '\')
-            $targetSubdir = [string](Get-Prop $srv "target_subdir" $name)
-            $scriptName = [string](Get-Prop $srv "script_name" "background.py")
-            $targetDir = Join-Path $DataDir $targetSubdir
-            $targetScript = Join-Path $targetDir $scriptName
-            $venvDir = Join-Path $targetDir "venv"
-            $venvPython = Join-Path $venvDir "Scripts\python.exe"
-            $pkgSpec = if ($pkgVer) { "$pkg==$pkgVer" } else { $pkg }
+        if ($installer -eq "cua-driver") {
+            $cuaExe = Find-CuaDriverExe
+            $installerUrl = [string](Get-Prop $srv "windows_installer_url" "https://cua.ai/driver/install.ps1")
+            $disableTel = [bool](Get-Prop $srv "disable_telemetry" $true)
 
-            if (-not (Test-Path -LiteralPath $srcScriptFull)) {
-                throw "Bundled script not found: $srcScriptFull"
-            }
-
-            if ($DryRun) {
-                Write-Plan "Would copy $srcScriptFull -> $targetScript"
-                if (-not $SkipDeps) {
-                    Write-Plan "Would ensure Python venv at $venvDir with $pkgSpec"
-                }
-            } else {
-                if (-not (Test-Path -LiteralPath $targetDir)) {
-                    New-Item -ItemType Directory -Path $targetDir -Force | Out-Null
-                }
-                Copy-Item -LiteralPath $srcScriptFull -Destination $targetScript -Force
-                Write-Ok "Synced $scriptName -> $targetScript"
-
-                if (-not $SkipDeps) {
-                    $needInstallPkg = $true
-                    if (Test-Path -LiteralPath $venvPython) {
+            if (-not $SkipDeps) {
+                if (-not $cuaExe) {
+                    if ($DryRun) {
+                        Write-Plan "Would download and run $installerUrl -NoConnect -NoAutoStart -NoTest"
+                    } else {
+                        Write-Info "Installing cua-driver via official Windows installer (-NoConnect -NoAutoStart -NoTest)..."
+                        $tmpCuaInstaller = Join-Path $env:TEMP "cua-driver-install-$Timestamp.ps1"
+                        $prevProgress = $ProgressPreference
                         try {
-                            $curVer = (& $venvPython -c "from importlib.metadata import version; print(version('$pkg'))" 2>$null | Select-Object -First 1)
-                            if ($curVer -and ($curVer.Trim() -eq $pkgVer)) {
-                                $needInstallPkg = $false
-                                Write-Ok "Python venv already has $pkgSpec ($venvPython)"
-                            }
-                        } catch {
-                            $needInstallPkg = $true
+                            $ProgressPreference = "SilentlyContinue"
+                            Invoke-WebRequest -Uri $installerUrl -OutFile $tmpCuaInstaller -UseBasicParsing
+                        } finally {
+                            $ProgressPreference = $prevProgress
                         }
-                    }
-
-                    if ($needInstallPkg) {
-                        $uvCmd = Get-Command "uv.exe" -ErrorAction SilentlyContinue
-                        if (-not $uvCmd) { $uvCmd = Get-Command "uv" -ErrorAction SilentlyContinue }
-
-                        if ($uvCmd) {
-                            if (-not (Test-Path -LiteralPath $venvPython)) {
-                                Write-Info "Creating Python $pyVer venv via uv at $venvDir ..."
-                                & $uvCmd.Source venv --python $pyVer $venvDir
-                                if ($LASTEXITCODE -ne 0) {
-                                    Write-Warn "uv venv --python $pyVer failed, retrying with default Python..."
-                                    & $uvCmd.Source venv $venvDir
-                                    if ($LASTEXITCODE -ne 0) {
-                                        throw "Failed to create venv via uv at $venvDir"
-                                    }
-                                }
-                            }
-                            Write-Info "Installing $pkgSpec into $venvDir via uv ..."
-                            & $uvCmd.Source pip install --python $venvPython $pkgSpec
-                            if ($LASTEXITCODE -ne 0) {
-                                throw "Failed to install $pkgSpec via uv pip"
-                            }
-                        } else {
-                            $pyCmd = Get-Command "python.exe" -ErrorAction SilentlyContinue
-                            if (-not $pyCmd) { $pyCmd = Get-Command "python" -ErrorAction SilentlyContinue }
-                            if (-not $pyCmd) {
-                                Write-Warn "Server '$name': neither uv nor python found in PATH. Install uv (recommended) or Python 3.12+ and re-run. Skipping '$name'."
-                                continue
-                            }
-                            if (-not (Test-Path -LiteralPath $venvPython)) {
-                                Write-Info "Creating Python venv at $venvDir ..."
-                                & $pyCmd.Source -m venv $venvDir
-                                if ($LASTEXITCODE -ne 0) {
-                                    throw "Failed to create Python venv at $venvDir"
-                                }
-                            }
-                            Write-Info "Installing $pkgSpec via pip ..."
-                            & $venvPython -m pip install --upgrade $pkgSpec
-                            if ($LASTEXITCODE -ne 0) {
-                                throw "Failed to install $pkgSpec via pip"
-                            }
+                        & powershell -NoProfile -ExecutionPolicy Bypass -Command "`$ProgressPreference='SilentlyContinue'; & '$tmpCuaInstaller' -NoConnect -NoAutoStart -NoTest"
+                        if ($LASTEXITCODE -ne 0) {
+                            throw "cua-driver installer exited with code $LASTEXITCODE"
                         }
-                        Write-Ok "Installed $pkgSpec in $venvDir"
+                        Remove-Item -LiteralPath $tmpCuaInstaller -Force -ErrorAction SilentlyContinue
+                        $cuaExe = Find-CuaDriverExe
+                        if (-not $cuaExe) {
+                            throw "cua-driver installed, but cua-driver.exe could not be located."
+                        }
+                        Write-Ok "Installed cua-driver ($(Get-InstalledCuaDriverVersion $cuaExe)) at $cuaExe"
                     }
+                } else {
+                    Write-Ok "cua-driver already installed ($(Get-InstalledCuaDriverVersion $cuaExe)) at $cuaExe"
+                }
+
+                if (-not $DryRun -and $cuaExe -and $disableTel) {
+                    try {
+                        & $cuaExe telemetry disable 2>&1 | Out-Null
+                    } catch {}
                 }
             }
 
             $argsList = New-Object System.Collections.Generic.List[string]
-            foreach ($fl in @(Get-Prop $srv "python_flags" @())) {
-                $argsList.Add([string]$fl)
+            foreach ($a in @(Get-Prop $srv "args" @("mcp"))) {
+                $argsList.Add([string]$a)
             }
-            $argsList.Add($targetScript)
 
             $enabled = [bool](Get-Prop $srv "enabled" $true)
-            if (-not $DryRun -and -not (Test-Path -LiteralPath $venvPython)) {
-                Write-Warn "Server '$name': venv python missing at $venvPython. Marking disabled."
+            $cmdTarget = if ($cuaExe) { $cuaExe } else { Join-Path $env:LOCALAPPDATA "Programs\Cua\cua-driver\bin\cua-driver.exe" }
+            if (-not $DryRun -and -not (Test-Path -LiteralPath $cmdTarget)) {
+                Write-Warn "Server '$name': cua-driver.exe missing at $cmdTarget. Marking disabled."
                 $enabled = $false
             }
 
@@ -1187,15 +1167,16 @@ foreach ($srv in $availableServers) {
                 quarantined = $false
                 name = $name
                 protocol = "stdio"
-                command = $venvPython
+                command = $cmdTarget
                 args = @($argsList)
+                working_dir = $env:USERPROFILE
                 oauth = $null
                 enabled = $enabled
                 created = $createdIso
                 updated = $nowIso
             }
             $managedEntries.Add($entry)
-            Write-Ok "Server '$name': stdio configured via $venvPython"
+            Write-Ok "Server '$name': stdio configured via $cmdTarget"
             continue
         }
     }
@@ -1354,6 +1335,12 @@ if ($SkipStart) {
         Write-Ok "MCPProxy is ONLINE at http://$Listen"
         $exe = Find-McpProxyExe
         if ($exe) {
+            if ($selectedServerNames.Contains("cua-driver")) {
+                Start-Sleep -Seconds 3
+                try {
+                    & $exe upstream approve cua-driver get_window_state check_for_update 2>&1 | Out-Null
+                } catch {}
+            }
             Write-Host ""
             & $exe upstream list
         }

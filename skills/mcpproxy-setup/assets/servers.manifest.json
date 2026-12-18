@@ -71,25 +71,20 @@
       "enabled": true
     },
     {
-      "name": "windows-computer-use",
-      "description": "Safe background-only Windows UI automation MCP (windows-computer-use-mcp==0.4.3)",
+      "name": "cua-driver",
+      "description": "Cross-platform desktop automation MCP from trycua/cua (Windows & macOS, background-first UIA/AX)",
       "platforms": [
-        "windows"
+        "windows",
+        "macos"
       ],
       "protocol": "stdio",
-      "installer": "python-venv",
-      "python_version": "3.12",
-      "package": "windows-computer-use-mcp",
-      "package_version": "0.4.3",
-      "source_script": "assets/windows-computer-use/background.py",
-      "target_subdir": "windows-computer-use",
-      "script_name": "background.py",
-      "python_flags": [
-        "-I",
-        "-u",
-        "-X",
-        "utf8"
+      "installer": "cua-driver",
+      "windows_installer_url": "https://cua.ai/driver/install.ps1",
+      "macos_installer_url": "https://cua.ai/driver/install.sh",
+      "args": [
+        "mcp"
       ],
+      "disable_telemetry": true,
       "enabled": true
     }
   ]
