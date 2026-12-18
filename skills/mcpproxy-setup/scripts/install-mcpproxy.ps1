@@ -21,8 +21,8 @@ Designed for new Windows machine bootstrap and idempotent re-runs:
 .\scripts\install-mcpproxy.ps1 -Status
 .\scripts\install-mcpproxy.ps1 -DryRun
 .\scripts\install-mcpproxy.ps1
-.\scripts\install-mcpproxy.ps1 -Version v0.77.0 -Clients antigravity,codex
-.\scripts\install-mcpproxy.ps1 -NonInteractive -SecretsFile .\mcpproxy\mcp-secrets.local.json
+.\scripts\install-mcpproxy.ps1 -Servers gitee,codegraph -Clients antigravity,codex
+.\scripts\install-mcpproxy.ps1 -NonInteractive -Servers gitee,openpencil -SecretsFile ~\.mcpproxy\mcp-secrets.local.json
 #>
 [CmdletBinding()]
 param(
@@ -35,6 +35,7 @@ param(
     [switch]$SkipStartup,
     [switch]$SkipStart,
     [string]$SecretsFile = "",
+    [string[]]$Servers = @(),
     [string[]]$Clients = @(),
     [switch]$NonInteractive,
     [string]$Listen = ""
@@ -873,13 +874,88 @@ $managedEntries = New-Object System.Collections.Generic.List[object]
 $nowIso = (Get-Date).ToString("yyyy-MM-ddTHH:mm:ssK")
 $existingServers = if ($existingConfig) { @(Get-Prop $existingConfig "mcpServers" @()) } else { @() }
 
+$availableServers = New-Object System.Collections.Generic.List[object]
 foreach ($srv in $Manifest.servers) {
     $platforms = @(Get-Prop $srv "platforms" @())
     if ($platforms.Count -gt 0 -and ($platforms -notcontains "windows")) {
         Write-Info "Skipping '$($srv.name)' (not targeted for windows)."
         continue
     }
+    $availableServers.Add($srv)
+}
+
+function Resolve-ServerSelection {
+    param(
+        [string[]]$RawTokens,
+        [System.Collections.Generic.List[object]]$Available
+    )
+    $picked = New-Object System.Collections.Generic.List[string]
+    $flat = New-Object System.Collections.Generic.List[string]
+    foreach ($t in $RawTokens) {
+        foreach ($part in ($t -split ",")) {
+            $norm = $part.Trim().ToLowerInvariant()
+            if ($norm) { $flat.Add($norm) }
+        }
+    }
+    if ($flat.Count -eq 0 -or ($flat -contains "all")) {
+        foreach ($s in $Available) { $picked.Add([string]$s.name) }
+        return $picked
+    }
+    if ($flat -contains "none") {
+        return $picked
+    }
+    foreach ($tok in $flat) {
+        if ($tok -match '^\d+$') {
+            $idx = [int]$tok - 1
+            if ($idx -ge 0 -and $idx -lt $Available.Count) {
+                $sn = [string]$Available[$idx].name
+                if (-not $picked.Contains($sn)) { $picked.Add($sn) }
+            } else {
+                Write-Warn "Server index '$tok' out of range (1..$($Available.Count)); ignored."
+            }
+        } else {
+            $match = $Available | Where-Object { ([string]$_.name).ToLowerInvariant() -eq $tok } | Select-Object -First 1
+            if ($match) {
+                $sn = [string]$match.name
+                if (-not $picked.Contains($sn)) { $picked.Add($sn) }
+            } else {
+                Write-Warn "Unknown or unsupported server '$tok' for Windows; ignored."
+            }
+        }
+    }
+    return $picked
+}
+
+$selectedServerNames = New-Object System.Collections.Generic.List[string]
+if ($Servers -and $Servers.Count -gt 0) {
+    $selectedServerNames = Resolve-ServerSelection -RawTokens $Servers -Available $availableServers
+    Write-Info ("Selected upstream server(s): {0}" -f ($(if ($selectedServerNames.Count -gt 0) { $selectedServerNames -join ", " } else { "none" })))
+} elseif (-not $NonInteractive -and -not $DryRun) {
+    Write-Info "Available upstream MCP servers for Windows:"
+    for ($i = 0; $i -lt $availableServers.Count; $i++) {
+        $s = $availableServers[$i]
+        $cur = $existingServers | Where-Object { (Get-Prop $_ "name") -eq $s.name } | Select-Object -First 1
+        $curState = if (-not $cur) { "not configured" } elseif (Get-Prop $cur "enabled" $false) { "enabled" } else { "disabled" }
+        Write-Host ("  [{0}] {1} ({2}) [{3}] - {4}" -f ($i + 1), $s.name, $s.protocol, $curState, (Get-Prop $s "description" ""))
+    }
+    $choice = Read-Host "Select servers to install/update (comma-separated numbers or names, 'all', or 'none') [all]"
+    if ([string]::IsNullOrWhiteSpace($choice)) {
+        $selectedServerNames = Resolve-ServerSelection -RawTokens @("all") -Available $availableServers
+    } else {
+        $selectedServerNames = Resolve-ServerSelection -RawTokens @($choice) -Available $availableServers
+    }
+    Write-Info ("Selected upstream server(s): {0}" -f ($(if ($selectedServerNames.Count -gt 0) { $selectedServerNames -join ", " } else { "none" })))
+} else {
+    foreach ($s in $availableServers) { $selectedServerNames.Add([string]$s.name) }
+    Write-Info ("Selected upstream server(s): {0}" -f ($(if ($selectedServerNames.Count -gt 0) { $selectedServerNames -join ", " } else { "none" })))
+}
+
+foreach ($srv in $availableServers) {
     $name = [string]$srv.name
+    if (-not $selectedServerNames.Contains($name)) {
+        Write-Info "Skipping '$name' (not selected)."
+        continue
+    }
     $protocol = [string]$srv.protocol
     $prev = $existingServers | Where-Object { (Get-Prop $_ "name") -eq $name } | Select-Object -First 1
     $createdIso = if ($prev -and (Get-Prop $prev "created")) { [string]$prev.created } else { $nowIso }
@@ -1159,7 +1235,8 @@ foreach ($mSrv in $managedEntries) {
 Set-Prop -Object $configObj -Name "mcpServers" -Value ($finalServers.ToArray())
 
 if ($DryRun) {
-    Write-Plan "Would write $ConfigPath with $($finalServers.Count) server(s) (managed: $($managedNames -join ', '))"
+    $managedSummary = if ($managedNames.Count -gt 0) { $managedNames -join ", " } else { "none" }
+    Write-Plan "Would write $ConfigPath with $($finalServers.Count) server(s) (managed updated: $managedSummary)"
 } else {
     if (-not (Test-Path -LiteralPath $DataDir)) {
         New-Item -ItemType Directory -Path $DataDir -Force | Out-Null

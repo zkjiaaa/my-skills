@@ -76,10 +76,10 @@ git commit -m "feat(collab-dev-workflow): ..."
 
 已将跨平台 MCPProxy 安装与配置能力封装为自包含技能 `skills/mcpproxy-setup/`（已登记同步至 `gemini` / `codex` / `agents`）：
 
-- **在客户端内直接对话使用（推荐）**：同步技能后，在 Antigravity / Codex / Claude Code 中直接说“帮我初始化 MCPProxy 和我的 MCP”或“检查一下 MCPProxy 状态”，Agent 会自动按 `SKILL.md` 完成体检、向你确认 Token / 开机自启 / 客户端接入选项，并调用内置脚本完成部署与验收。
-- **裸机命令行直接执行**：
-  - Windows：`.\skills\mcpproxy-setup\scripts\install-mcpproxy.ps1`（支持 `-Status` / `-DryRun` / `-NonInteractive`）
-  - macOS：`./skills/mcpproxy-setup/scripts/install-mcpproxy.sh`（支持 `--status` / `--dry-run` / `--install-method tar|brew|cask`）
+- **在客户端内直接对话使用（推荐）**：同步技能后，在 Antigravity / Codex / Claude Code 中直接说“帮我初始化 MCPProxy 和我的 MCP”或“检查一下 MCPProxy 状态”，Agent 会先只读体检，**列出完整可选清单（本体、各上游 MCP、开机自启、各客户端）等你勾选后**，再严格按你的选择执行安装与验收。
+- **裸机命令行直接执行**（同样支持交互式编号多选或显式传参选择性安装）：
+  - Windows：`.\skills\mcpproxy-setup\scripts\install-mcpproxy.ps1`（支持 `-Status` / `-DryRun` / `-Servers gitee,codegraph` / `-Clients antigravity,codex` / `-NonInteractive`）
+  - macOS：`./skills/mcpproxy-setup/scripts/install-mcpproxy.sh`（支持 `--status` / `--dry-run` / `--servers gitee,codegraph` / `--clients antigravity,codex` / `--install-method tar|brew|cask`）
 
 ### 托管的上游 MCP（`skills/mcpproxy-setup/assets/servers.manifest.json`）
 

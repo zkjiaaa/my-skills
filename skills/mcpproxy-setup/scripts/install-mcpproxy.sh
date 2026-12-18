@@ -40,6 +40,7 @@ SKIP_DEPS=0
 SKIP_STARTUP=0
 SKIP_START=0
 SECRETS_FILE=""
+SERVERS_ARG=""
 CLIENTS_ARG=""
 NON_INTERACTIVE=0
 LISTEN_ADDR=""
@@ -59,6 +60,7 @@ Options:
   --skip-startup            Do not configure macOS LaunchAgent auto-start
   --skip-start              Do not start/restart MCPProxy after setup
   --secrets-file <path>     Path to local secrets JSON or .env file
+  --servers <list>          Comma-separated servers to install (names/numbers), 'all', or 'none'
   --clients <list>          Comma-separated clients: antigravity,codex,claude,none
   --non-interactive         Disable all interactive prompts
   --listen <host:port>      Listen address (default: 127.0.0.1:8080)
@@ -68,8 +70,9 @@ Examples:
   ./scripts/install-mcpproxy.sh --status
   ./scripts/install-mcpproxy.sh --dry-run
   ./scripts/install-mcpproxy.sh
-  ./scripts/install-mcpproxy.sh --install-method cask --clients antigravity,codex
-  ./scripts/install-mcpproxy.sh --non-interactive --secrets-file ./mcpproxy/mcp-secrets.local.json
+  ./scripts/install-mcpproxy.sh --servers gitee,codegraph --clients antigravity,codex
+  ./scripts/install-mcpproxy.sh --install-method cask --servers all --clients antigravity,codex
+  ./scripts/install-mcpproxy.sh --non-interactive --servers gitee,openpencil --secrets-file ~/.mcpproxy/mcp-secrets.local.json
 EOF
 }
 
@@ -85,6 +88,7 @@ while [ $# -gt 0 ]; do
     --skip-startup) SKIP_STARTUP=1; shift ;;
     --skip-start) SKIP_START=1; shift ;;
     --secrets-file) SECRETS_FILE="${2:-}"; shift 2 ;;
+    --servers) SERVERS_ARG="${2:-}"; shift 2 ;;
     --clients) CLIENTS_ARG="${2:-}"; shift 2 ;;
     --non-interactive) NON_INTERACTIVE=1; shift ;;
     --listen) LISTEN_ADDR="${2:-}"; shift 2 ;;
@@ -574,14 +578,88 @@ else
   ok "Using MCPProxy api_key ($(mask_secret "$API_KEY"))"
 fi
 
-# Interactive prompt for any missing remote Bearer tokens on macOS servers
+# Resolve which upstream MCP servers to install/update
+resolve_servers_csv() {
+  "$NODE_BIN" -e '
+const fs = require("fs");
+const manifest = JSON.parse(fs.readFileSync(process.argv[1], "utf8"));
+const rawArg = (process.argv[2] || "").trim();
+const available = (manifest.servers || []).filter((s) => {
+  const plats = Array.isArray(s.platforms) ? s.platforms : [];
+  return plats.length === 0 || plats.includes("macos");
+});
+const tokens = rawArg.split(",").map((x) => x.trim().toLowerCase()).filter(Boolean);
+if (tokens.length === 0 || tokens.includes("all")) {
+  console.log(available.map((s) => s.name).join(","));
+  process.exit(0);
+}
+if (tokens.includes("none")) {
+  console.log("");
+  process.exit(0);
+}
+const picked = [];
+for (const tok of tokens) {
+  if (/^\d+$/.test(tok)) {
+    const idx = parseInt(tok, 10) - 1;
+    if (idx >= 0 && idx < available.length) {
+      if (!picked.includes(available[idx].name)) picked.push(available[idx].name);
+    } else {
+      console.error(`[WARN] Server index \x27${tok}\x27 out of range (1..${available.length}); ignored.`);
+    }
+  } else {
+    const m = available.find((s) => s.name.toLowerCase() === tok);
+    if (m) {
+      if (!picked.includes(m.name)) picked.push(m.name);
+    } else {
+      console.error(`[WARN] Unknown or unsupported server \x27${tok}\x27 for macOS; ignored.`);
+    }
+  }
+}
+console.log(picked.join(","));
+' "$MANIFEST_PATH" "$1"
+}
+
+SELECTED_SERVERS_CSV=""
+if [ -n "$SERVERS_ARG" ]; then
+  SELECTED_SERVERS_CSV="$(resolve_servers_csv "$SERVERS_ARG")"
+elif [ "$NON_INTERACTIVE" -eq 0 ] && [ "$DRY_RUN" -eq 0 ]; then
+  info "Available upstream MCP servers for macOS:"
+  "$NODE_BIN" -e '
+const fs = require("fs");
+const m = JSON.parse(fs.readFileSync(process.argv[1], "utf8"));
+const cfgPath = process.argv[2];
+let existing = [];
+if (fs.existsSync(cfgPath)) {
+  const c = JSON.parse(fs.readFileSync(cfgPath, "utf8"));
+  existing = Array.isArray(c.mcpServers) ? c.mcpServers : [];
+}
+const avail = (m.servers || []).filter((s) => !Array.isArray(s.platforms) || s.platforms.length === 0 || s.platforms.includes("macos"));
+avail.forEach((s, i) => {
+  const cur = existing.find((x) => x && x.name === s.name);
+  const st = !cur ? "not configured" : (cur.enabled ? "enabled" : "disabled");
+  console.log(`  [${i + 1}] ${s.name} (${s.protocol}) [${st}] - ${s.description || ""}`);
+});
+' "$MANIFEST_PATH" "$CONFIG_PATH"
+  printf "Select servers to install/update (comma-separated numbers or names, \x27all\x27, or \x27none\x27) [all]: "
+  read -r srv_choice </dev/tty || srv_choice=""
+  if [ -z "$srv_choice" ]; then
+    SELECTED_SERVERS_CSV="$(resolve_servers_csv "all")"
+  else
+    SELECTED_SERVERS_CSV="$(resolve_servers_csv "$srv_choice")"
+  fi
+else
+  SELECTED_SERVERS_CSV="$(resolve_servers_csv "all")"
+fi
+info "Selected upstream server(s): ${SELECTED_SERVERS_CSV:-none}"
+
+# Interactive prompt for any missing remote Bearer tokens on SELECTED macOS servers
 MISSING_TOKEN_LINES="$("$NODE_BIN" -e '
 const fs = require("fs");
 const m = JSON.parse(fs.readFileSync(process.argv[1], "utf8"));
 const s = JSON.parse(fs.readFileSync(process.argv[2], "utf8")).secrets;
+const selected = (process.argv[3] || "").split(",").filter(Boolean);
 for (const srv of m.servers || []) {
-  const plats = Array.isArray(srv.platforms) ? srv.platforms : [];
-  if (plats.length > 0 && !plats.includes("macos")) continue;
+  if (!selected.includes(srv.name)) continue;
   if (srv.auth && srv.auth.type === "bearer") {
     const key = srv.auth.secret_key;
     if (!s[key]) {
@@ -589,7 +667,7 @@ for (const srv of m.servers || []) {
     }
   }
 }
-' "$MANIFEST_PATH" "$SECRETS_TMP")"
+' "$MANIFEST_PATH" "$SECRETS_TMP" "$SELECTED_SERVERS_CSV")"
 
 if [ -n "$MISSING_TOKEN_LINES" ] && [ "$NON_INTERACTIVE" -eq 0 ] && [ "$DRY_RUN" -eq 0 ]; then
   while IFS="$(printf '\t')" read -r srv_name sec_key sec_prompt; do
@@ -623,14 +701,14 @@ fi
 
 NPM_SERVERS="$("$NODE_BIN" -e '
 const m = JSON.parse(require("fs").readFileSync(process.argv[1], "utf8"));
+const selected = (process.argv[2] || "").split(",").filter(Boolean);
 for (const srv of m.servers || []) {
-  const plats = Array.isArray(srv.platforms) ? srv.platforms : [];
-  if (plats.length > 0 && !plats.includes("macos")) continue;
+  if (!selected.includes(srv.name)) continue;
   if (srv.protocol === "stdio" && srv.installer === "npm-global") {
     console.log(srv.name + "\t" + srv.package + "\t" + srv.entrypoint_rel);
   }
 }
-' "$MANIFEST_PATH")"
+' "$MANIFEST_PATH" "$SELECTED_SERVERS_CSV")"
 
 if [ -n "$NPM_SERVERS" ]; then
   while IFS="$(printf '\t')" read -r srv_name npm_pkg entry_rel; do
@@ -681,6 +759,7 @@ const listenAddr = process.argv[5];
 const nodeBin = process.argv[6];
 const npmRoot = process.argv[7];
 const dryRun = process.argv[8] === "1";
+const selectedServers = (process.argv[9] || "").split(",").filter(Boolean);
 
 const manifest = JSON.parse(fs.readFileSync(manifestPath, "utf8"));
 const secrets = JSON.parse(fs.readFileSync(secretsPath, "utf8")).secrets;
@@ -778,6 +857,10 @@ for (const srv of manifest.servers || []) {
     console.log(`[INFO] Skipping \x27${srv.name}\x27 (windows-only, not targeted for macOS).`);
     continue;
   }
+  if (!selectedServers.includes(srv.name)) {
+    console.log(`[INFO] Skipping \x27${srv.name}\x27 (not selected).`);
+    continue;
+  }
   const prev = existingServers.find((s) => s && s.name === srv.name);
   const created = (prev && prev.created) || nowIso;
 
@@ -836,13 +919,14 @@ const preserved = existingServers.filter((s) => s && s.name && !managedNames.inc
 cfg.mcpServers = [...preserved, ...managedEntries];
 
 if (dryRun) {
-  console.log(`[PLAN] Would write ${configPath} with ${cfg.mcpServers.length} server(s) (managed: ${managedNames.join(", ")})`);
+  const managedSummary = managedNames.length > 0 ? managedNames.join(", ") : "none";
+  console.log(`[PLAN] Would write ${configPath} with ${cfg.mcpServers.length} server(s) (managed updated: ${managedSummary})`);
 } else {
   fs.mkdirSync(dataDir, { recursive: true });
   fs.writeFileSync(configPath, JSON.stringify(cfg, null, 2) + "\n", { encoding: "utf8", mode: 0o600 });
   console.log(`[OK]   Wrote ${configPath} (${cfg.mcpServers.length} server(s))`);
 }
-' "$MANIFEST_PATH" "$SECRETS_TMP" "$CONFIG_PATH" "$DATA_DIR" "$LISTEN_ADDR" "$NODE_BIN" "$NPM_ROOT" "$DRY_RUN"
+' "$MANIFEST_PATH" "$SECRETS_TMP" "$CONFIG_PATH" "$DATA_DIR" "$LISTEN_ADDR" "$NODE_BIN" "$NPM_ROOT" "$DRY_RUN" "$SELECTED_SERVERS_CSV"
 
 # ---------------------------------------------------------------------------
 # Step 5: macOS LaunchAgent Auto-Start (Interactive Prompt)
