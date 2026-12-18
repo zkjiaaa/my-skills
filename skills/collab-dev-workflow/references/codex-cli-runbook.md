@@ -1,18 +1,22 @@
-# Codex CLI 交互手册（Windows / PowerShell）
+# Codex CLI 交互手册（Windows PowerShell / macOS & Linux Bash）
 
-> 已核实基线（2026-12-14）：`codex-cli 0.177.4` · Windows PowerShell 5.1 · 可执行文件 `C:\Users\Administrator\AppData\Local\Programs\OpenAI\Codex\bin\codex.exe`。
+> 已核实基线：
+> - **Windows**（2026-12-14）：`codex-cli 0.177.4` · Windows PowerShell 5.1 · `C:\Users\Administrator\AppData\Local\Programs\OpenAI\Codex\bin\codex.exe`。
+> - **macOS**（2026-12-18）：`codex-cli 0.179.0` · Zsh / Bash 3.2+ · `/opt/homebrew/bin/codex`（亦兼容 `/Applications/ChatGPT.app/Contents/Resources/codex-cli/CodexCLI.app/Contents/MacOS/codex`）。
 >
-> 本机 `~/.codex/config.toml` 当前默认配置：`model = "gpt-6.3-astra"`、`model_reasoning_effort = "high"`、`service_tier = "priority"`（`plan_mode_reasoning_effort = "xhigh"`）。`invoke-codex.ps1` 默认显式指定 `-Model gpt-6.3-astra`（其余项直接继承 `config.toml`），仅在用户要求或特定场景下用 `-Model` / `-Effort` / `-Config` 覆写。
+> `~/.codex/config.toml` 当前默认配置：`model = "gpt-6.3-astra"`、`service_tier = "priority"`、`plan_mode_reasoning_effort = "xhigh"`（`model_reasoning_effort` 继承本机配置）。`invoke-codex.ps1` / `invoke-codex.sh` 默认显式指定 `gpt-6.3-astra`（其余项直接继承 `config.toml`），仅在用户要求或特定场景下用 `-Model` / `--model`、`-Effort` / `--effort`、`-Config` / `--config` 覆写。
 
-## 一、首选调用方式：`scripts/invoke-codex.ps1`
+## 一、首选调用方式：`scripts/invoke-codex.ps1`（Windows） / `scripts/invoke-codex.sh`（macOS & Linux）
 
-脚本以原始字节流把 `-PromptFile` 重定向到 `codex.exe` 的 `stdin`（若输入含 UTF-8 BOM 会自动生成无 BOM 临时副本并在结束后清理），同时把最终消息写入 `-OutFile`，并自动保存 `.stdout.log` 与 `.stderr.log`，彻底规避 PowerShell 5.1 中文乱码与 `NativeCommandError`。
+两个脚本契约完全对等：以原始字节流把提示词文件重定向到 `codex` 的 `stdin`（若输入含 UTF-8 BOM 会自动生成无 BOM 临时副本并在结束后清理），把最终消息写入输出文件（`-o`），并自动保存 `.stdout.log` 与 `.stderr.log`。
 
 脚本路径：
-`D:\Code\my-skills\skills\collab-dev-workflow\scripts\invoke-codex.ps1`
+- Windows：`D:\Code\my-skills\skills\collab-dev-workflow\scripts\invoke-codex.ps1`
+- macOS / Linux：`~/.gemini/config/skills/collab-dev-workflow/scripts/invoke-codex.sh`
 
 ### 1. 只读方案审阅 / 对抗 CR / 本地排障（默认 `read-only`）
 
+Windows PowerShell：
 ```powershell
 & 'D:\Code\my-skills\skills\collab-dev-workflow\scripts\invoke-codex.ps1' `
   -PromptFile '<artifactDir>\scratch\codex-topic-review-prompt-v1.md' `
@@ -21,8 +25,18 @@
   -Sandbox read-only
 ```
 
+macOS / Linux（Bash / Zsh）：
+```bash
+"$HOME/.gemini/config/skills/collab-dev-workflow/scripts/invoke-codex.sh" \
+  --prompt-file '<artifactDir>/scratch/codex-topic-review-prompt-v1.md' \
+  --out-file '<artifactDir>/scratch/codex-topic-review-v1.md' \
+  --work-dir '/path/to/repo' \
+  --sandbox read-only
+```
+
 ### 2. 编码执行（`workspace-write`）
 
+Windows PowerShell：
 ```powershell
 & 'D:\Code\my-skills\skills\collab-dev-workflow\scripts\invoke-codex.ps1' `
   -PromptFile '<artifactDir>\scratch\codex-topic-exec-prompt.md' `
@@ -31,24 +45,33 @@
   -Sandbox workspace-write
 ```
 
-> 说明：在 PowerShell 会话中推荐直接用 `& '...invoke-codex.ps1'`（本机策略为 `RemoteSigned`），可完整保留 `@('k1=v1','k2=v2')` 数组与 TOML 引号；若在受限策略或外部 Shell 中调用，可改用 `powershell -NoProfile -ExecutionPolicy Bypass -File ...`（注意 `-File` 模式会把数组参数合并为逗号字符串，多值参数请改用 `-Command "& '...'"`）。
+macOS / Linux（Bash / Zsh）：
+```bash
+"$HOME/.gemini/config/skills/collab-dev-workflow/scripts/invoke-codex.sh" \
+  --prompt-file '<artifactDir>/scratch/codex-topic-exec-prompt.md' \
+  --out-file '<artifactDir>/scratch/codex-topic-exec-report.md' \
+  --work-dir '/path/to/repo/.worktree/<slug>' \
+  --sandbox workspace-write
+```
+
+> 说明：在 PowerShell 会话中推荐直接用 `& '...invoke-codex.ps1'`（本机策略为 `RemoteSigned`），可完整保留 `@('k1=v1','k2=v2')` 数组与 TOML 引号；若在受限策略或外部 Shell 中调用，可改用 `powershell -NoProfile -ExecutionPolicy Bypass -File ...`（注意 `-File` 模式会把数组参数合并为逗号字符串，多值参数请改用 `-Command "& '...'"`）。macOS / Linux 下直接执行 `.sh` 脚本即可，多值参数通过重复传参指定（如 `--config 'agents.enabled=false' --config 'service_tier="fast"'`）。
 
 ### 3. 常用可选参数
 
-| 参数 | 说明 |
-|---|---|
-| `-Model <name>` | 覆写模型（默认 `gpt-6.3-astra`；传空串 `""` 可回退继承 `config.toml`） |
-| `-Effort <level>` | 覆写推理深度，如 `low` / `medium` / `high` / `xhigh`（映射为 `-c model_reasoning_effort="<level>"`） |
-| `-Config @('k=v', ...)` | 可重复透传 `-c <key=value>` |
-| `-AddDir @('<dir>', ...)` | 可重复透传 `--add-dir`（赋予额外目录写权限） |
-| `-Image @('<img.png>', ...)` | 附带参考截图/设计稿（`-i`） |
-| `-OutputSchema '<schema.json>'` | 约束最终回复为指定 JSON Schema（批量自动化审阅/分类） |
-| `-LogFile` / `-StdoutLog` | 自定义 stderr / stdout 日志路径（默认 `<OutFile去扩展名>.stderr.log` / `.stdout.log`） |
-| `-Json` | 开启 `--json`（stdout 输出 JSONL 事件流） |
-| `-PersistSession` | 不传 `--ephemeral`，保留会话供后续 `codex exec resume` |
-| `-RequireGitRepo` | 不传 `--skip-git-repo-check` |
-| `-ExtraArgs @(...)` | 透传 `codex exec` 新增或特殊参数 |
-| `-DryRun` | 仅校验路径并打印最终命令，不实际启动 Codex |
+| PowerShell (`.ps1`) | Bash / Zsh (`.sh`) | 说明 |
+|---|---|---|
+| `-Model <name>` | `--model <name>` | 覆写模型（默认 `gpt-6.3-astra`；传空串 `""` 可回退继承 `config.toml`） |
+| `-Effort <level>` | `--effort <level>` | 覆写推理深度，如 `low` / `medium` / `high` / `xhigh` / `ultra`（映射为 `-c model_reasoning_effort="<level>"`） |
+| `-Config @('k=v', ...)` | `--config <k=v>`（可重复） | 可重复透传 `-c <key=value>` |
+| `-AddDir @('<dir>', ...)` | `--add-dir <dir>`（可重复） | 可重复透传 `--add-dir`（赋予额外目录写权限） |
+| `-Image @('<img.png>', ...)` | `--image <img.png>`（可重复） | 附带参考截图/设计稿（`-i`） |
+| `-OutputSchema '<schema.json>'` | `--output-schema <schema.json>` | 约束最终回复为指定 JSON Schema（批量自动化审阅/分类） |
+| `-LogFile` / `-StdoutLog` | `--log-file` / `--stdout-log` | 自定义 stderr / stdout 日志路径（默认 `<OutFile去扩展名>.stderr.log` / `.stdout.log`） |
+| `-Json` | `--json` | 开启 `--json`（stdout 输出 JSONL 事件流） |
+| `-PersistSession` | `--persist-session` | 不传 `--ephemeral`，保留会话供后续 `codex exec resume` |
+| `-RequireGitRepo` | `--require-git-repo` | 不传 `--skip-git-repo-check` |
+| `-ExtraArgs @(...)` | `--extra-arg <arg>` 或 `-- <args...>` | 透传 `codex exec` 新增或特殊参数 |
+| `-DryRun` | `--dry-run` | 仅校验路径并打印最终命令，不实际启动 Codex |
 
 ---
 

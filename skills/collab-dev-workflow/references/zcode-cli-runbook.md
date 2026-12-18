@@ -1,21 +1,23 @@
-# ZCode CLI 编码执行手册（可选执行器 · Windows / PowerShell）
+# ZCode CLI 编码执行手册（可选执行器 · Windows / macOS & Linux）
 
-> 已核实基线（2026-12-18）：`zcode 0.18.4` · Windows PowerShell 5.1 · ZCode 桌面端内置 CLI `E:\zcode\resources\glm\zcode.cjs`（由 `node.exe` 直接启动，复用 `%USERPROFILE%\.zcode\cli\config.json` 与已有 Z.AI / BigModel 登录态）。
+> 已核实基线（2026-12-18）：`zcode 0.18.4` · Windows 桌面端内置 CLI `E:\zcode\resources\glm\zcode.cjs`（复用 `%USERPROFILE%\.zcode\cli\config.json`）；macOS / Linux 自动发现 `PATH` 中的 `zcode` 或 `/Applications/ZCode.app/Contents/Resources/glm/zcode.cjs`（复用 `~/.zcode/cli/config.json` 与已有 Z.AI / BigModel 登录态）。
 >
-> **定位边界**：ZCode CLI 作为 `collab-dev-workflow` 中**阶段 5（生产代码与单测编写）**和**阶段 6（CR / QA 缺陷修复）**的可选编码执行器；调研、方案审校与对抗式 Code Review 始终由 Codex CLI（`invoke-codex.ps1 -Sandbox read-only`）独立负责，形成「Antigravity 编排 + ZCode 写码 + Codex 对抗 CR」的异构闭环。
+> **定位边界**：ZCode CLI 作为 `collab-dev-workflow` 中**阶段 5（生产代码与单测编写）**和**阶段 6（CR / QA 缺陷修复）**的可选编码执行器；调研、方案审校与对抗式 Code Review 始终由 Codex CLI（`invoke-codex.ps1 -Sandbox read-only` / `invoke-codex.sh --sandbox read-only`）独立负责，形成「Antigravity 编排 + ZCode 写码 + Codex 对抗 CR」的异构闭环。
 
-## 一、首选调用方式：`scripts/invoke-zcode.ps1`
+## 一、首选调用方式：`scripts/invoke-zcode.ps1`（Windows） / `scripts/invoke-zcode.sh`（macOS & Linux）
 
-脚本契约与 `invoke-codex.ps1` / `invoke-codebuddy.ps1` 对齐：
-1. 自动定位 `zcode`（优先 `-ZCodeEntry` / `ZCODE_CLI_ENTRY` / `PATH` 中的 `zcode.exe|cmd`，其次自动发现桌面端内置 `resources\glm\zcode.cjs`）；
-2. **自动注入 `ZCODE_BUILTIN_PROVIDER_CONFIG_FILE`**：脱离 Electron 直接用 `node` 启动 `resources\glm\zcode.cjs` 时，若未设置该环境变量会报 `无法定位 CLI ZCode Built-in Provider Config`。脚本会自动定位同目录树下的 `resources\config\provider\zcode-builtin.json` 并仅在子进程运行期间注入；
-3. **无 BOM UTF-8 附件投递**：通过 `--attach <PromptFile>` 传递长提示词（彻底规避 Windows 命令行长度与中文引号转义限制），配合 `--json --no-color` 将原始 JSON 落盘 `.stdout.log`，提取 `.response` 文本落盘 `-OutFile`。
+脚本契约与 `invoke-codex.*` / `invoke-codebuddy.*` 对齐：
+1. 自动定位 `zcode`（优先显式参数 / `ZCODE_CLI_ENTRY` / `PATH` 中的 `zcode`，其次自动发现桌面端内置 `resources/glm/zcode.cjs` 或 macOS `/Applications/ZCode.app/Contents/Resources/glm/zcode.cjs`）；
+2. **自动适配运行时与环境变量**：脱离 Electron 直接用系统 `node` 启动 macOS `ZCode.app` 内置 `zcode.cjs` 时，不仅缺少 `ZCODE_BUILTIN_PROVIDER_CONFIG_FILE`，还会因 ESM 无法从 `app.asar` 解析 `@napi-rs/keyring` 而报 `System credential storage is unavailable`。`invoke-zcode.sh` 检测到 macOS `ZCode.app` 时，会自动以 `ELECTRON_RUN_AS_NODE=1 /Applications/ZCode.app/Contents/MacOS/ZCode` 搭配同目录 [zcode-asar-hook.cjs](../scripts/zcode-asar-hook.cjs) 挂载 `app.asar/node_modules/@napi-rs/keyring`，并自动注入 `ZCODE_BUILTIN_PROVIDER_CONFIG_FILE`（仅在子进程运行期间生效）；
+3. **无 BOM UTF-8 附件投递**：通过 `--attach <PromptFile>` 传递长提示词（彻底规避命令行长度与中文引号转义限制），配合 `--json --no-color` 将原始 JSON 落盘 `.stdout.log`，提取 `.response` 文本落盘输出文件。
 
 脚本路径：
-`D:\Code\my-skills\skills\collab-dev-workflow\scripts\invoke-zcode.ps1`
+- Windows：`D:\Code\my-skills\skills\collab-dev-workflow\scripts\invoke-zcode.ps1`
+- macOS / Linux：`~/.gemini/config/skills/collab-dev-workflow/scripts/invoke-zcode.sh`
 
-### 编码与修复执行（默认 `-Sandbox workspace-write`，映射 `--mode yolo`）
+### 编码与修复执行（默认 `workspace-write`，映射 `--mode yolo`）
 
+Windows PowerShell：
 ```powershell
 & 'D:\Code\my-skills\skills\collab-dev-workflow\scripts\invoke-zcode.ps1' `
   -PromptFile '<artifactDir>\scratch\zcode-<topic>-exec-prompt.md' `
@@ -23,20 +25,28 @@
   -WorkDir 'D:\web\twzg-admin\.worktrees\<slug>'
 ```
 
+macOS / Linux（Bash / Zsh）：
+```bash
+"$HOME/.gemini/config/skills/collab-dev-workflow/scripts/invoke-zcode.sh" \
+  --prompt-file '<artifactDir>/scratch/zcode-<topic>-exec-prompt.md' \
+  --out-file '<artifactDir>/scratch/zcode-<topic>-exec-report.md' \
+  --work-dir '/path/to/repo/.worktrees/<slug>'
+```
+
 ### 常用可选参数
 
-| 参数 | 说明 |
-|---|---|
-| `-Mode <mode>` | 显式覆写 ZCode 权限模式（`build` / `edit` / `plan` / `yolo` / `guarded`；默认 `workspace-write` 走 `yolo`，`read-only` 走 `plan`） |
-| `-Attach @('<file>')` | 在提示词文件之外追加参考附件（如规范、截图、错误日志，可多个） |
-| `-NoBash` | 禁用 `Bash` 工具（纯文件改写/文案修订场景实现零 Shell 执行） |
-| `-DisallowedTools @(...)` | 禁用指定整类工具（如 `Bash`、`Edit`、`Write`；**注意**：ZCode 仅支持整类工具名，不支持 `Bash(git *)` 子命令模式，传 `Bash(git *)` 会把整个 `Bash` 禁用） |
-| `-Resume <sessionId>` / `-Continue` | 续接指定会话或当前目录最近会话（`session_id` 在摘要输出中给出） |
-| `-Target <text>` | 启用 ZCode 无头目标模式（`--target`） |
-| `-ZCodeEntry <path>` | 显式指定 `zcode.cjs` 或 `zcode.exe` 路径（也支持环境变量 `ZCODE_CLI_ENTRY`） |
-| `-BuiltinProviderConfig <path>` | 显式指定 `zcode-builtin.json` 路径（默认自动按 `zcode.cjs` 位置推导） |
-| `-Json` | 将原始完整 JSON 直接写入 `-OutFile`（默认提取 `.response` 纯文本） |
-| `-DryRun` | 仅校验路径、自动发现结果与启动参数，不实际调用模型 |
+| PowerShell (`.ps1`) | Bash / Zsh (`.sh`) | 说明 |
+|---|---|---|
+| `-Mode <mode>` | `--mode <mode>` | 显式覆写 ZCode 权限模式（`build` / `edit` / `plan` / `yolo` / `guarded`；默认 `workspace-write` 走 `yolo`，`read-only` 走 `plan`） |
+| `-Attach @('<file>')` | `--attach <file>`（可重复） | 在提示词文件之外追加参考附件（如规范、截图、错误日志，可多个） |
+| `-NoBash` | `--no-bash` | 禁用 `Bash` 工具（纯文件改写/文案修订场景实现零 Shell 执行） |
+| `-DisallowedTools @(...)` | `--disallowed-tool <tool>`（可重复） | 禁用指定整类工具（如 `Bash`、`Edit`、`Write`；**注意**：ZCode 仅支持整类工具名，不支持 `Bash(git *)` 子命令模式，传 `Bash(git *)` 会把整个 `Bash` 禁用） |
+| `-Resume <id>` / `-Continue` | `--resume <id>` / `--continue` | 续接指定会话或当前目录最近会话（`session_id` 在摘要输出中给出） |
+| `-Target <text>` | `--target <text>` | 启用 ZCode 无头目标模式（`--target`） |
+| `-ZCodeEntry <path>` | `--zcode-entry <path>` | 显式指定 `zcode.cjs` 或 `zcode` 路径（也支持环境变量 `ZCODE_CLI_ENTRY`） |
+| `-BuiltinProviderConfig <path>` | `--builtin-provider-config <path>` | 显式指定 `zcode-builtin.json` 路径（默认自动按 `zcode.cjs` 位置推导） |
+| `-Json` | `--json` | 将原始完整 JSON 直接写入输出文件（默认提取 `.response` 纯文本） |
+| `-DryRun` | `--dry-run` | 仅校验路径、自动发现结果与启动参数，不实际调用模型 |
 
 ---
 
@@ -58,16 +68,26 @@
 
 ### 1. 本机探测方式
 以下任一成立即视为本机 `zcode` 可用：
-- `PATH` 中存在 `zcode.exe` / `zcode.cmd`；
+- `PATH` 中存在 `zcode` / `zcode.exe` / `zcode.cmd`；
 - 环境变量 `ZCODE_CLI_ENTRY` 指向有效文件；
-- 桌面端内置入口存在（如 `E:\zcode\resources\glm\zcode.cjs` 或 `%LOCALAPPDATA%\Programs\ZCode\resources\glm\zcode.cjs`）。
+- 桌面端内置入口存在（Windows：`E:\zcode\resources\glm\zcode.cjs` 或 `%LOCALAPPDATA%\Programs\ZCode\resources\glm\zcode.cjs`；macOS：`/Applications/ZCode.app/Contents/Resources/glm/zcode.cjs` 或 `~/Applications/ZCode.app/Contents/Resources/glm/zcode.cjs`）。
 
 ### 2. 中途额度耗尽 / 登录失效无缝切回 Codex
 若 ZCode 编码途中报登录过期、额度耗尽或超时：
 1. 宿主机在当前 worktree 运行 `git status --short` 与 `git diff --stat` 核实已完成部分；
-2. 保留已有正确改动，基于同一份 `scratch/` 提示词补一行「接续当前 worktree 已有改动完成剩余未完成项」，直接改调 `invoke-codex.ps1 -Sandbox workspace-write`（或 `invoke-codebuddy.ps1`）完成收尾，**零返工**；
+2. 保留已有正确改动，基于同一份 `scratch/` 提示词补一行「接续当前 worktree 已有改动完成剩余未完成项」，直接改调 `invoke-codex.ps1 -Sandbox workspace-write` / `invoke-codex.sh --sandbox workspace-write` 完成收尾，**零返工**；
 3. 若需重新授权登录，用户可在终端执行：
    ```powershell
+   # Windows PowerShell
    $env:ZCODE_BUILTIN_PROVIDER_CONFIG_FILE = 'E:\zcode\resources\config\provider\zcode-builtin.json'
    node 'E:\zcode\resources\glm\zcode.cjs' login bigmodel
+   ```
+   ```bash
+   # macOS（需经 ZCode.app 的 ELECTRON_RUN_AS_NODE + zcode-asar-hook.cjs 加载 app.asar 内 @napi-rs/keyring）
+   ELECTRON_RUN_AS_NODE=1 \
+   ZCODE_ASAR_NODE_MODULES='/Applications/ZCode.app/Contents/Resources/app.asar/node_modules' \
+   ZCODE_BUILTIN_PROVIDER_CONFIG_FILE='/Applications/ZCode.app/Contents/Resources/config/provider/zcode-builtin.json' \
+     '/Applications/ZCode.app/Contents/MacOS/ZCode' \
+     -r "$HOME/.gemini/config/skills/collab-dev-workflow/scripts/zcode-asar-hook.cjs" \
+     '/Applications/ZCode.app/Contents/Resources/glm/zcode.cjs' login zai
    ```

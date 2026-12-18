@@ -1,18 +1,20 @@
-# CodeBuddy CLI 编码执行手册（短期可选执行器 · Windows / PowerShell）
+# CodeBuddy CLI 编码执行手册（短期可选执行器 · Windows / macOS & Linux）
 
-> 已核实基线（2026-12-18）：`codebuddy 2.191.3`（alias `cbc`）· Windows PowerShell 5.1 · npm shim `C:\Users\Administrator\AppData\Roaming\npm\codebuddy.cmd`（底层直接由 `node.exe` 启动 `@tencent-ai/codebuddy-code/bin/codebuddy`）。
+> 已核实基线（2026-12-18）：`codebuddy 2.191.3`（alias `cbc`）· Windows PowerShell 5.1 npm shim `C:\Users\Administrator\AppData\Roaming\npm\codebuddy.cmd`；macOS / Linux 自动发现 `PATH` 中的 `codebuddy` / `cbc` 或 `/opt/homebrew/bin/codebuddy`、`/usr/local/bin/codebuddy`、`~/.npm-global/bin/codebuddy`。
 >
-> **定位边界**：CodeBuddy CLI 仅作为 `collab-dev-workflow` 中**阶段 5（生产代码与单测编写）**和**阶段 6（CR / QA 缺陷修复）**的短期可选编码执行器；调研、方案审校与对抗式 Code Review 始终由 Codex CLI（`invoke-codex.ps1 -Sandbox read-only`）独立负责，形成「Antigravity 编排 + CodeBuddy 写码 + Codex 对抗 CR」的异构闭环。
+> **定位边界**：CodeBuddy CLI 仅作为 `collab-dev-workflow` 中**阶段 5（生产代码与单测编写）**和**阶段 6（CR / QA 缺陷修复）**的短期可选编码执行器；调研、方案审校与对抗式 Code Review 始终由 Codex CLI（`invoke-codex.ps1 -Sandbox read-only` / `invoke-codex.sh --sandbox read-only`）独立负责，形成「Antigravity 编排 + CodeBuddy 写码 + Codex 对抗 CR」的异构闭环。
 
-## 一、首选调用方式：`scripts/invoke-codebuddy.ps1`
+## 一、首选调用方式：`scripts/invoke-codebuddy.ps1`（Windows） / `scripts/invoke-codebuddy.sh`（macOS & Linux）
 
-脚本契约与 `invoke-codex.ps1` 对齐：直接调用 `node.exe` + JS 入口（规避 Windows `.ps1` / `cmd.exe` 引号转义问题），将无 BOM UTF-8 提示词从 `stdin` 喂入 `codebuddy -p --output-format json --no-session-persistence --strict-mcp-config`，原始 JSON 流落盘 `.stdout.log`，提取最终 `result` 文本落盘 `-OutFile`。
+脚本契约与 `invoke-codex.ps1` / `invoke-codex.sh` 对齐：将无 BOM UTF-8 提示词从 `stdin` 喂入 `codebuddy -p --output-format json --no-session-persistence --strict-mcp-config`，原始 JSON 流落盘 `.stdout.log`，提取最终 `result` 文本落盘输出文件（Windows 下直接调用 `node.exe` + JS 入口以规避 `cmd.exe` 引号转义问题）。
 
 脚本路径：
-`D:\Code\my-skills\skills\collab-dev-workflow\scripts\invoke-codebuddy.ps1`
+- Windows：`D:\Code\my-skills\skills\collab-dev-workflow\scripts\invoke-codebuddy.ps1`
+- macOS / Linux：`~/.gemini/config/skills/collab-dev-workflow/scripts/invoke-codebuddy.sh`
 
-### 编码与修复执行（默认 `-Sandbox workspace-write`）
+### 编码与修复执行（默认 `workspace-write`）
 
+Windows PowerShell：
 ```powershell
 & 'D:\Code\my-skills\skills\collab-dev-workflow\scripts\invoke-codebuddy.ps1' `
   -PromptFile '<artifactDir>\scratch\codebuddy-<topic>-exec-prompt.md' `
@@ -20,18 +22,26 @@
   -WorkDir 'D:\web\twzg-admin\.worktrees\<slug>'
 ```
 
+macOS / Linux（Bash / Zsh）：
+```bash
+"$HOME/.gemini/config/skills/collab-dev-workflow/scripts/invoke-codebuddy.sh" \
+  --prompt-file '<artifactDir>/scratch/codebuddy-<topic>-exec-prompt.md' \
+  --out-file '<artifactDir>/scratch/codebuddy-<topic>-exec-report.md' \
+  --work-dir '/path/to/repo/.worktrees/<slug>'
+```
+
 ### 常用可选参数
 
-| 参数 | 说明 |
-|---|---|
-| `-Model <id>` | 覆写模型（默认留空，继承本机 CodeBuddy 登录态默认模型；支持 `glm-5.4`、`kimi-k3.1-pro`、`deepseek-v4-pro`、`minimax-m4` 等） |
-| `-Effort <level>` | 覆写推理强度（`minimal` / `low` / `medium` / `high` / `xhigh` / `max`） |
-| `-MaxTurns <n>` | 限制最大 agentic 轮次（防止异常循环） |
-| `-AddDir @('<dir>')` | 授权额外只读/参考目录 |
-| `-DisallowedTools @(...)` | 在默认护栏之上追加禁用工具规则 |
-| `-KeepMcp` | 默认开启 `--strict-mcp-config` 跳过多余 MCP 加速冷启动；确需加载本地 MCP 时传此开关 |
-| `-PersistSession` | 默认开启 `--no-session-persistence`；需要保留本地会话时传此开关 |
-| `-DryRun` | 仅校验路径并打印最终启动器与参数，不实际调用 |
+| PowerShell (`.ps1`) | Bash / Zsh (`.sh`) | 说明 |
+|---|---|---|
+| `-Model <id>` | `--model <id>` | 覆写模型（默认留空，继承本机 CodeBuddy 登录态默认模型；支持 `glm-5.4`、`kimi-k3.1-pro`、`deepseek-v4-pro`、`minimax-m4` 等） |
+| `-Effort <level>` | `--effort <level>` | 覆写推理强度（`minimal` / `low` / `medium` / `high` / `xhigh` / `max`） |
+| `-MaxTurns <n>` | `--max-turns <n>` | 限制最大 agentic 轮次（防止异常循环） |
+| `-AddDir @('<dir>')` | `--add-dir <dir>`（可重复） | 授权额外只读/参考目录 |
+| `-DisallowedTools @(...)` | `--disallowed-tool <rule>`（可重复） | 在默认护栏之上追加禁用工具规则 |
+| `-KeepMcp` | `--keep-mcp` | 默认开启 `--strict-mcp-config` 跳过多余 MCP 加速冷启动；确需加载本地 MCP 时传此开关 |
+| `-PersistSession` | `--persist-session` | 默认开启 `--no-session-persistence`；需要保留本地会话时传此开关 |
+| `-DryRun` | `--dry-run` | 仅校验路径并打印最终启动器与参数，不实际调用 |
 
 ---
 
