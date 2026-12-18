@@ -54,8 +54,8 @@ try {
     [System.Net.ServicePointManager]::SecurityProtocol = [System.Net.SecurityProtocolType]::Tls12
 }
 
-$RepoRoot = (Resolve-Path (Join-Path $PSScriptRoot "..")).Path
-$McpProxyAssetRoot = Join-Path $RepoRoot "mcpproxy"
+$SkillRoot = (Resolve-Path (Join-Path $PSScriptRoot "..")).Path
+$McpProxyAssetRoot = Join-Path $SkillRoot "assets"
 $ManifestPath = Join-Path $McpProxyAssetRoot "servers.manifest.json"
 $DataDir = Join-Path $env:USERPROFILE ".mcpproxy"
 $ConfigPath = Join-Path $DataDir "mcp_config.json"
@@ -284,10 +284,11 @@ function Load-AllSecrets([object]$ExistingConfig) {
         }
     }
 
-    # 2. Local untracked defaults in repo
+    # 2. Local untracked defaults (~/.mcpproxy and skill assets dir)
+    Load-SecretsJsonFile (Join-Path $DataDir "mcp-secrets.local.json") $secrets
     Load-SecretsJsonFile (Join-Path $McpProxyAssetRoot "mcp-secrets.local.json") $secrets
     Load-DotEnvFile (Join-Path $McpProxyAssetRoot ".env") $secrets
-    Load-DotEnvFile (Join-Path $RepoRoot ".env") $secrets
+    Load-DotEnvFile (Join-Path $SkillRoot ".env") $secrets
 
     # 3. Environment variables
     $envKeys = @("MCPPROXY_API_KEY")
@@ -1009,7 +1010,7 @@ foreach ($srv in $Manifest.servers) {
             $pkgVer = [string]$srv.package_version
             $pyVer = [string](Get-Prop $srv "python_version" "3.12")
             $srcScriptRel = [string]$srv.source_script
-            $srcScriptFull = Join-Path $RepoRoot ($srcScriptRel -replace '/', '\')
+            $srcScriptFull = Join-Path $SkillRoot ($srcScriptRel -replace '/', '\')
             $targetSubdir = [string](Get-Prop $srv "target_subdir" $name)
             $scriptName = [string](Get-Prop $srv "script_name" "background.py")
             $targetDir = Join-Path $DataDir $targetSubdir

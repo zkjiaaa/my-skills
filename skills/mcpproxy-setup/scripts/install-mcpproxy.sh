@@ -9,8 +9,8 @@
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-REPO_ROOT="$(cd "${SCRIPT_DIR}/.." && pwd)"
-ASSET_ROOT="${REPO_ROOT}/mcpproxy"
+SKILL_ROOT="$(cd "${SCRIPT_DIR}/.." && pwd)"
+ASSET_ROOT="${SKILL_ROOT}/assets"
 MANIFEST_PATH="${ASSET_ROOT}/servers.manifest.json"
 DATA_DIR="${HOME}/.mcpproxy"
 CONFIG_PATH="${DATA_DIR}/mcp_config.json"
@@ -478,12 +478,13 @@ const path = require("path");
 const crypto = require("crypto");
 
 const manifestPath = process.argv[1];
-const repoRoot = process.argv[2];
+const skillRoot = process.argv[2];
 const assetRoot = process.argv[3];
 const configPath = process.argv[4];
 const explicitSecrets = process.argv[5];
 const outPath = process.argv[6];
 const dryRun = process.argv[7] === "1";
+const dataDir = path.dirname(configPath);
 
 const manifest = JSON.parse(fs.readFileSync(manifestPath, "utf8"));
 const secrets = {};
@@ -518,9 +519,10 @@ if (explicitSecrets) {
   if (explicitSecrets.toLowerCase().endsWith(".json")) loadJson(explicitSecrets);
   else loadDotEnv(explicitSecrets);
 }
+loadJson(path.join(dataDir, "mcp-secrets.local.json"));
 loadJson(path.join(assetRoot, "mcp-secrets.local.json"));
 loadDotEnv(path.join(assetRoot, ".env"));
-loadDotEnv(path.join(repoRoot, ".env"));
+loadDotEnv(path.join(skillRoot, ".env"));
 
 if (process.env.MCPPROXY_API_KEY && !secrets.mcpproxy_api_key) {
   secrets.mcpproxy_api_key = process.env.MCPPROXY_API_KEY.trim();
@@ -557,7 +559,7 @@ if (!secrets.mcpproxy_api_key) {
 }
 
 fs.writeFileSync(outPath, JSON.stringify({ secrets, generatedKey }, null, 2), { mode: 0o600 });
-' "$MANIFEST_PATH" "$REPO_ROOT" "$ASSET_ROOT" "$CONFIG_PATH" "$SECRETS_FILE" "$SECRETS_TMP" "$DRY_RUN"
+' "$MANIFEST_PATH" "$SKILL_ROOT" "$ASSET_ROOT" "$CONFIG_PATH" "$SECRETS_FILE" "$SECRETS_TMP" "$DRY_RUN"
 
 API_KEY="$("$NODE_BIN" -e 'console.log(JSON.parse(require("fs").readFileSync(process.argv[1],"utf8")).secrets.mcpproxy_api_key||"");' "$SECRETS_TMP")"
 GENERATED_KEY="$("$NODE_BIN" -e 'console.log(JSON.parse(require("fs").readFileSync(process.argv[1],"utf8")).generatedKey ? "1" : "0");' "$SECRETS_TMP")"

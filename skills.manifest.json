@@ -71,6 +71,16 @@
         "codex"
       ],
       "notes": "OHTTPS SSL 证书续期、阿里云上传及 ECS/轻量服务器部署迁移"
+    },
+    {
+      "name": "mcpproxy-setup",
+      "path": "skills/mcpproxy-setup",
+      "targets": [
+        "gemini",
+        "codex",
+        "agents"
+      ],
+      "notes": "Windows / macOS 跨平台 MCPProxy 一键部署、上游 MCP（gitee/openpencil/codegraph/windows-computer-use）配置、开机自启与客户端接入"
     }
   ]
 }

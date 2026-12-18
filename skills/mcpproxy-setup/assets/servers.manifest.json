@@ -81,7 +81,7 @@
       "python_version": "3.12",
       "package": "windows-computer-use-mcp",
       "package_version": "0.4.3",
-      "source_script": "mcpproxy/windows-computer-use/background.py",
+      "source_script": "assets/windows-computer-use/background.py",
       "target_subdir": "windows-computer-use",
       "script_name": "background.py",
       "python_flags": [
