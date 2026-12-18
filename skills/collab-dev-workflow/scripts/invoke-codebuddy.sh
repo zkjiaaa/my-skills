@@ -19,7 +19,7 @@ Optional:
   --work-dir <dir>          Working directory (default: current directory)
   --sandbox <mode>          workspace-write | read-only | danger-full-access (default: workspace-write)
   --model <id>              Model override (default: inherit CodeBuddy default)
-  --effort <level>          Reasoning effort override (minimal/low/medium/high/xhigh/max)
+  --effort <level>          Reasoning effort override (default: high; minimal/low/medium/high/xhigh/max; pass "" to inherit config)
   --max-turns <n>           Limit maximum agentic turns (default: 0 = unlimited)
   --add-dir <dir>           Repeatable --add-dir directory
   --disallowed-tool <rule>  Repeatable extra --disallowedTools entry
@@ -94,7 +94,7 @@ OUT_FILE=""
 WORK_DIR="$(pwd)"
 SANDBOX="workspace-write"
 MODEL=""
-EFFORT=""
+EFFORT="high"
 MAX_TURNS=0
 ADD_DIRS=()
 DISALLOWED_TOOLS=()

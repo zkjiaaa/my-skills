@@ -35,7 +35,7 @@ macOS / Linux（Bash / Zsh）：
 | PowerShell (`.ps1`) | Bash / Zsh (`.sh`) | 说明 |
 |---|---|---|
 | `-Model <id>` | `--model <id>` | 覆写模型（默认留空，继承本机 CodeBuddy 登录态默认模型；支持 `glm-5.4`、`kimi-k3.1-pro`、`deepseek-v4-pro`、`minimax-m4` 等） |
-| `-Effort <level>` | `--effort <level>` | 覆写推理强度（`minimal` / `low` / `medium` / `high` / `xhigh` / `max`） |
+| `-Effort <level>` | `--effort <level>` | 覆写推理强度（默认 `high`，传空串 `""` 回退继承本机 `reasoningEffort`；可选 `minimal` / `low` / `medium` / `high` / `xhigh` / `max`） |
 | `-MaxTurns <n>` | `--max-turns <n>` | 限制最大 agentic 轮次（防止异常循环） |
 | `-AddDir @('<dir>')` | `--add-dir <dir>`（可重复） | 授权额外只读/参考目录 |
 | `-DisallowedTools @(...)` | `--disallowed-tool <rule>`（可重复） | 在默认护栏之上追加禁用工具规则 |

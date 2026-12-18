@@ -13,7 +13,7 @@ param(
 
     [string]$Model = '',
 
-    [string]$Effort = '',
+    [string]$Effort = 'high',
 
     [int]$MaxTurns = 0,
 
