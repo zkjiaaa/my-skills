@@ -11,7 +11,7 @@ Sync skills defined in skills.manifest.json to target agent directories.
 .\scripts\sync-skills.ps1 -Status
 .\scripts\sync-skills.ps1 -DryRun
 .\scripts\sync-skills.ps1
-.\scripts\sync-skills.ps1 -Skill codex-collab-workflow
+.\scripts\sync-skills.ps1 -Skill collab-dev-workflow
 #>
 [CmdletBinding()]
 param(

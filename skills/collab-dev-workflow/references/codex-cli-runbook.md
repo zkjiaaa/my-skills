@@ -9,12 +9,12 @@
 脚本以原始字节流把 `-PromptFile` 重定向到 `codex.exe` 的 `stdin`（若输入含 UTF-8 BOM 会自动生成无 BOM 临时副本并在结束后清理），同时把最终消息写入 `-OutFile`，并自动保存 `.stdout.log` 与 `.stderr.log`，彻底规避 PowerShell 5.1 中文乱码与 `NativeCommandError`。
 
 脚本路径：
-`C:\Users\Administrator\.gemini\config\skills\codex-collab-workflow\scripts\invoke-codex.ps1`
+`D:\Code\my-skills\skills\collab-dev-workflow\scripts\invoke-codex.ps1`
 
 ### 1. 只读方案审阅 / 对抗 CR / 本地排障（默认 `read-only`）
 
 ```powershell
-& 'C:\Users\Administrator\.gemini\config\skills\codex-collab-workflow\scripts\invoke-codex.ps1' `
+& 'D:\Code\my-skills\skills\collab-dev-workflow\scripts\invoke-codex.ps1' `
   -PromptFile '<artifactDir>\scratch\codex-topic-review-prompt-v1.md' `
   -OutFile '<artifactDir>\scratch\codex-topic-review-v1.md' `
   -WorkDir 'd:\web\crosstrade-v2' `
@@ -24,7 +24,7 @@
 ### 2. 编码执行（`workspace-write`）
 
 ```powershell
-& 'C:\Users\Administrator\.gemini\config\skills\codex-collab-workflow\scripts\invoke-codex.ps1' `
+& 'D:\Code\my-skills\skills\collab-dev-workflow\scripts\invoke-codex.ps1' `
   -PromptFile '<artifactDir>\scratch\codex-topic-exec-prompt.md' `
   -OutFile '<artifactDir>\scratch\codex-topic-exec-report.md' `
   -WorkDir 'D:\web\crosstrade-v2\.worktree\<slug>' `

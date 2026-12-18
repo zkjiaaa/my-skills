@@ -12,7 +12,7 @@
 my-skills/
 ├── skills.manifest.json         # Skill 清单与各端目标目录映射
 ├── skills/                      # 所有自建 Skill 源码
-│   └── codex-collab-workflow/
+│   └── collab-dev-workflow/
 ├── scripts/
 │   ├── sync-skills.ps1          # 按 manifest 同步（gemini 写 skills.json，其余端建 Junction；支持 -Status / -DryRun）
 │   ├── validate-skills.ps1      # 校验 manifest 与每个 Skill 的 SKILL.md frontmatter
@@ -25,7 +25,7 @@ my-skills/
 
 | Skill | 同步目标端 | 说明 |
 | --- | --- | --- |
-| `codex-collab-workflow` | `gemini` (`~/.gemini/config/skills.json`) | 双模型协作开发与审校工作流（主 Agent + Codex CLI） |
+| `collab-dev-workflow` | `gemini` (`~/.gemini/config/skills.json`) | 多模型协作研发与审校工作流（主 Agent + Codex 审校/CR + Codex/CodeBuddy/ZCode 可选编码） |
 | `feishu-milestone-sync` | `gemini` (`~/.gemini/config/skills.json`) | 飞书里程碑与需求精简同步规范 |
 | `feishu-wiki-sync` | `gemini` (`~/.gemini/config/skills.json`) | 本地 Markdown 知识包原生 XML 同步至飞书知识库规范 |
 | `oa-task-create` | `gemini` (`~/.gemini/config/skills.json`) | 公司 OA 创建任务 4 段式规范 |
@@ -44,7 +44,7 @@ my-skills/
 .\scripts\validate-skills.ps1
 git status
 git add -A
-git commit -m "feat(codex-collab-workflow): ..."
+git commit -m "feat(collab-dev-workflow): ..."
 ```
 
 ### 2. 新增 Skill

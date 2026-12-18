@@ -7,12 +7,12 @@
   },
   "skills": [
     {
-      "name": "codex-collab-workflow",
-      "path": "skills/codex-collab-workflow",
+      "name": "collab-dev-workflow",
+      "path": "skills/collab-dev-workflow",
       "targets": [
         "gemini"
       ],
-      "notes": "双模型协作开发与审校工作流（主 Agent + Codex CLI）"
+      "notes": "多模型协作研发与审校工作流（主 Agent + Codex 审校/CR + Codex/CodeBuddy/ZCode 可选编码）"
     },
     {
       "name": "feishu-milestone-sync",

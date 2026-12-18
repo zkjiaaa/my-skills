@@ -1,0 +1,73 @@
+# ZCode CLI 编码执行手册（可选执行器 · Windows / PowerShell）
+
+> 已核实基线（2026-12-18）：`zcode 0.18.4` · Windows PowerShell 5.1 · ZCode 桌面端内置 CLI `E:\zcode\resources\glm\zcode.cjs`（由 `node.exe` 直接启动，复用 `%USERPROFILE%\.zcode\cli\config.json` 与已有 Z.AI / BigModel 登录态）。
+>
+> **定位边界**：ZCode CLI 作为 `collab-dev-workflow` 中**阶段 5（生产代码与单测编写）**和**阶段 6（CR / QA 缺陷修复）**的可选编码执行器；调研、方案审校与对抗式 Code Review 始终由 Codex CLI（`invoke-codex.ps1 -Sandbox read-only`）独立负责，形成「Antigravity 编排 + ZCode 写码 + Codex 对抗 CR」的异构闭环。
+
+## 一、首选调用方式：`scripts/invoke-zcode.ps1`
+
+脚本契约与 `invoke-codex.ps1` / `invoke-codebuddy.ps1` 对齐：
+1. 自动定位 `zcode`（优先 `-ZCodeEntry` / `ZCODE_CLI_ENTRY` / `PATH` 中的 `zcode.exe|cmd`，其次自动发现桌面端内置 `resources\glm\zcode.cjs`）；
+2. **自动注入 `ZCODE_BUILTIN_PROVIDER_CONFIG_FILE`**：脱离 Electron 直接用 `node` 启动 `resources\glm\zcode.cjs` 时，若未设置该环境变量会报 `无法定位 CLI ZCode Built-in Provider Config`。脚本会自动定位同目录树下的 `resources\config\provider\zcode-builtin.json` 并仅在子进程运行期间注入；
+3. **无 BOM UTF-8 附件投递**：通过 `--attach <PromptFile>` 传递长提示词（彻底规避 Windows 命令行长度与中文引号转义限制），配合 `--json --no-color` 将原始 JSON 落盘 `.stdout.log`，提取 `.response` 文本落盘 `-OutFile`。
+
+脚本路径：
+`D:\Code\my-skills\skills\collab-dev-workflow\scripts\invoke-zcode.ps1`
+
+### 编码与修复执行（默认 `-Sandbox workspace-write`，映射 `--mode yolo`）
+
+```powershell
+& 'D:\Code\my-skills\skills\collab-dev-workflow\scripts\invoke-zcode.ps1' `
+  -PromptFile '<artifactDir>\scratch\zcode-<topic>-exec-prompt.md' `
+  -OutFile '<artifactDir>\scratch\zcode-<topic>-exec-report.md' `
+  -WorkDir 'D:\web\twzg-admin\.worktrees\<slug>'
+```
+
+### 常用可选参数
+
+| 参数 | 说明 |
+|---|---|
+| `-Mode <mode>` | 显式覆写 ZCode 权限模式（`build` / `edit` / `plan` / `yolo` / `guarded`；默认 `workspace-write` 走 `yolo`，`read-only` 走 `plan`） |
+| `-Attach @('<file>')` | 在提示词文件之外追加参考附件（如规范、截图、错误日志，可多个） |
+| `-NoBash` | 禁用 `Bash` 工具（纯文件改写/文案修订场景实现零 Shell 执行） |
+| `-DisallowedTools @(...)` | 禁用指定整类工具（如 `Bash`、`Edit`、`Write`；**注意**：ZCode 仅支持整类工具名，不支持 `Bash(git *)` 子命令模式，传 `Bash(git *)` 会把整个 `Bash` 禁用） |
+| `-Resume <sessionId>` / `-Continue` | 续接指定会话或当前目录最近会话（`session_id` 在摘要输出中给出） |
+| `-Target <text>` | 启用 ZCode 无头目标模式（`--target`） |
+| `-ZCodeEntry <path>` | 显式指定 `zcode.cjs` 或 `zcode.exe` 路径（也支持环境变量 `ZCODE_CLI_ENTRY`） |
+| `-BuiltinProviderConfig <path>` | 显式指定 `zcode-builtin.json` 路径（默认自动按 `zcode.cjs` 位置推导） |
+| `-Json` | 将原始完整 JSON 直接写入 `-OutFile`（默认提取 `.response` 纯文本） |
+| `-DryRun` | 仅校验路径、自动发现结果与启动参数，不实际调用模型 |
+
+---
+
+## 二、与 Codex CLI / CodeBuddy CLI 的核心差异与安全护栏
+
+1. **无 OS 级沙盒且不支持细粒度命令拒绝规则**：
+   - Codex CLI 有内核级 `--sandbox workspace-write` 目录与 `.git` 只读保护；
+   - CodeBuddy CLI 支持 `--disallowedTools Bash(git commit:*)` 按子命令硬拦截；
+   - **ZCode CLI `0.18.4` 的 `--disallowed-tools` 仅按整类工具名生效**（传 `Bash(git *)` 会直接移除整个 `Bash` 工具），因此默认编码模式下不可通过 `--disallowed-tools` 精细封禁单个 git 子命令。
+2. **三层补偿护栏（必须遵守）**：
+   - **隔离工作区**：宿主机必须预先创建隔离 worktree（`../.worktrees/<slug>`）并传 `-WorkDir`（脚本映射为 `--cwd`）；
+   - **提示词硬约束 + 可选 `-NoBash`**：在 `scratch/` 提示词（复用模板 3）中写死文件白名单，明确禁止 `git add/commit/push/merge/rebase/reset/checkout/switch/branch/worktree` 与包安装；纯代码改写不需要跑测试时直接传 `-NoBash`；
+   - **宿主机必检**：ZCode 执行结束后，**宿主机必须第一时间检查 `git status --short` 与 `git diff --stat`** 确认零越界文件、无意外 git 提交或分支变动，再交给 Codex CLI（`read-only`）做对抗 CR。
+3. **产物与错误识别**：`zcode --json` 输出单个 JSON 对象，包含 `sessionId`、`traceId`、`response`、`usage.totalTokens`、`projection.status`。脚本在退出码非 0 或 `projection.status` 为 `error`/`failed` 时返回非 0，避免把异常误判为成功。
+
+---
+
+## 三、本机可用性探测与中途回退
+
+### 1. 本机探测方式
+以下任一成立即视为本机 `zcode` 可用：
+- `PATH` 中存在 `zcode.exe` / `zcode.cmd`；
+- 环境变量 `ZCODE_CLI_ENTRY` 指向有效文件；
+- 桌面端内置入口存在（如 `E:\zcode\resources\glm\zcode.cjs` 或 `%LOCALAPPDATA%\Programs\ZCode\resources\glm\zcode.cjs`）。
+
+### 2. 中途额度耗尽 / 登录失效无缝切回 Codex
+若 ZCode 编码途中报登录过期、额度耗尽或超时：
+1. 宿主机在当前 worktree 运行 `git status --short` 与 `git diff --stat` 核实已完成部分；
+2. 保留已有正确改动，基于同一份 `scratch/` 提示词补一行「接续当前 worktree 已有改动完成剩余未完成项」，直接改调 `invoke-codex.ps1 -Sandbox workspace-write`（或 `invoke-codebuddy.ps1`）完成收尾，**零返工**；
+3. 若需重新授权登录，用户可在终端执行：
+   ```powershell
+   $env:ZCODE_BUILTIN_PROVIDER_CONFIG_FILE = 'E:\zcode\resources\config\provider\zcode-builtin.json'
+   node 'E:\zcode\resources\glm\zcode.cjs' login bigmodel
+   ```
