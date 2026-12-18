@@ -31,10 +31,11 @@ description: >-
 4. **审校收敛闸门（严防扣细节死循环）**：
    - **文档 / 方案终审**：默认最多 **2–3 轮**。`P0/P1` 清零即判 **`GO`**；`P2/P3`（含格式、措辞、非阻断边角）仅列清单记录，**不阻断开工**。
    - **Code Review 循环**：默认最多 **3–4 轮**。`VERDICT: P0=0, P1=0` 即判通过，停止继续打磨细节。
+   - **非 Codex 编码执行器 5 轮 CR 自动切回 Codex**：当本任务编码执行器不是 Codex CLI（例如 `CodeBuddy CLI` / `ZCode CLI`）时，若 CR 循环已执行至 **第 5 轮仍未正式通过**（第 5 轮 CR 裁决仍有阻断项，未达成 `VERDICT: P0=0, P1=0`），**自第 5 轮修复起自动转为使用 Codex CLI**（`invoke-codex.ps1 -Sandbox workspace-write` / `invoke-codex.sh --sandbox workspace-write`）接管后续编码与修复任务（先由宿主机核对 `git status --short` / `git diff --stat` 保留已有有效改动，简短告知用户已自动切换并无缝续完，不再继续用原非 Codex 执行器空转）。
    - **可选草图、双视角验收与可选编码执行器（任务前同机确认）**：**需求交互草图（Sketch）**、**QA（测试工程师）整体测试**与**PM（产品经理）验收**均为独立可选项；此外，当本机检测到 `codebuddy` 或 `zcode`（含桌面端内置 `resources\glm\zcode.cjs` 或 macOS `/Applications/ZCode.app/Contents/Resources/glm/zcode.cjs`）任一可用且用户未在首轮显式指定时，**一并在阶段 1 的 `ask_question` 中增加第 4 项开关「编码执行器：`Codex CLI（默认）` / 本机可用的 `CodeBuddy CLI` / `ZCode CLI`（均仅负责写代码与修复，审校与 CR 仍走 Codex）」**（纯只读/仅文档/仅审校单步任务免问；用户首轮已点名某个编码执行器时直接锁定不重复问；本机两者均无时静默默认 Codex）：
      - 若开启**需求交互草图**：在需求文档与技术文档定稿后、**正式开始编码执行前**，默认统一由宿主机主控（Antigravity）根据需求文档与技术方案（存量系统改造须先对照真实前端源码，复杂多页再用 `ego-browser` 实看）生成 **100% 离线自包含的可交互 HTML 草图**，内置「现网态 ↔ 目标态」切换与差异高亮标注，供用户一眼看清与当前系统的区别并确认；如有调整同步回写文档，确认通过后再启动编码（阶段 1–2 若用户提前要求画方向对齐草图，亦沿用同一套差异对比规范）。
      - 若开启 **QA / PM 验收**：遵循**「本地开发环境优先闭环，硬缺口经确认再升级测试服」**原则（不新增阶段 1 提问）。编码与门禁完成后，默认直接启动并使用**完整本地开发环境**（本地 Docker/后端服务 + 本地数据库/Redis + 前端 `development` 模式直连本地后端，或本地桌面端；**不要默认用 `--mode test` 连远程测试 API 或手写浏览器 XHR Mock 替代本地开发环境**，仅在本地后端确实无法启动或用户明确要求纯前端 Mock 时才降级并说明），按已开启项严格顺序迭代：**「先 QA（测试工程师）整体测试 → 原开发分支修复并刷新本地环境 → 再 PM（产品经理）验收 → 原开发分支修复并刷新本地环境」**；只要本轮任一已开启阶段做过修复，就自动再跑下一轮复验，直到连续一整轮所有已开启阶段均无待修问题。**本地闭环清零前严禁为验收提前合入 `test` 推测试服**；本地全部清零且无本地无法覆盖的硬缺口即判验收通过；仅存在硬缺口（或用户明确指定测试服）时，说明具体缺口并经用户确认后再提测补验对应子项。
-   - 达轮次上限，或连续两轮仅剩非阻断项 / 因补丁引发的新边角矛盾、同一验收缺陷连续 2 轮反复未收敛，或命中 `Non-Goals`/需拍板取舍/外部环境与人工登录阻塞时，**立刻暂停循环**，汇总剩余项、影响与推荐取舍交用户拍板。
+   - 达轮次上限（非 Codex 编码执行器若执行至第 5 轮 CR 仍未正式通过，须先按上述规则自动切回 Codex CLI 接管编码），或连续两轮仅剩非阻断项 / 因补丁引发的新边角矛盾、同一验收缺陷连续 2 轮反复未收敛，或命中 `Non-Goals`/需拍板取舍/外部环境与人工登录阻塞时，**立刻暂停循环**，汇总剩余项、影响与推荐取舍交用户拍板。
 5. **提示词文件化与版本化**：所有长提示词写入会话 `<artifactDir>/scratch/`（如 `codex-<topic>-<role>-prompt[-vN].md`），结果经 `-o` 落盘到同目录，不把长文本硬塞命令行参数。
 6. **固定默认模型且不重复探 `--help`**：Codex CLI 默认模型统一使用 **`gpt-6.3-astra`**（[invoke-codex.ps1](./scripts/invoke-codex.ps1) / [invoke-codex.sh](./scripts/invoke-codex.sh) 均已默认指定，与本机 `~/.codex/config.toml` 对齐；仅在轻量并发扫描或用户明确要求时通过 `-Model` / `--model` 覆写）。按当前系统直接调用对应脚本（Windows 用 `.ps1`，macOS / Linux 用 `.sh`）或按 [codex-cli-runbook.md](./references/codex-cli-runbook.md) 配方执行；仅在 CLI 报错提示参数不兼容或升级后才重新检查 `codex exec --help`。
 7. **不复制单仓库与专用技能规则**（按需路由给唯一 owner）：
@@ -69,7 +70,7 @@ Windows 沙盒下 `.git` 通常只读，部分测试写临时目录会触发 `EP
 | 需求交互草图生成与对齐（可选，任务前确认） | 宿主机主控（纯离线 HTML / 内联 `generative_ui`） | 任务开始前与 QA / PM 同机确认开关；阶段 4 编码前正式把关（阶段 1–2 亦可按需提前画方向对齐草图）；存量改造须还原真实上下游入口并内置「现网态 ↔ 目标态」切换与差异高亮标注，确认变更回写文档后再开工 |
 | worktree 创建、`git merge --no-commit`、装依赖 | 宿主机 | 避免沙盒 `.git` 只读和网络/权限阻塞 |
 | 生产代码与单元测试编写 | Codex CLI（`workspace-write`，默认）或 CodeBuddy CLI / ZCode CLI（阶段 1 可选） | 严格限定文件白名单，禁跑 Git 写命令与包安装；走 CodeBuddy 用 [invoke-codebuddy.ps1](./scripts/invoke-codebuddy.ps1) / [invoke-codebuddy.sh](./scripts/invoke-codebuddy.sh)（含 `--disallowedTools` 硬护栏），走 ZCode 用 [invoke-zcode.ps1](./scripts/invoke-zcode.ps1) / [invoke-zcode.sh](./scripts/invoke-zcode.sh)（隔离 worktree + `--attach` 投递 + 可选 `-NoBash` / `--no-bash`）；结束后宿主机必查 `git status` 白名单 |
-| 快速单测自检 | 所选编码执行器（Codex / CodeBuddy / ZCode CLI） | 遇沙盒 `EPERM` 立刻停止重试，回报宿主机；CodeBuddy / ZCode 若中途额度耗尽或鉴权失败，宿主机核对 `git status` 后无缝切回 `invoke-codex.ps1` / `invoke-codex.sh` 续完 |
+| 快速单测自检 | 所选编码执行器（Codex / CodeBuddy / ZCode CLI） | 遇沙盒 `EPERM` 立刻停止重试，回报宿主机；非 Codex 编码执行器（CodeBuddy / ZCode 等）若中途额度耗尽、鉴权失败，或 **CR 已执行至第 5 轮仍未正式通过**，宿主机核对 `git status` 后自动无缝切回 `invoke-codex.ps1` / `invoke-codex.sh` 接管后续编码与修复 |
 | 完整测试矩阵、typecheck、命名/架构门禁 | 宿主机 | 补跑全量验证与沙盒 `EPERM` 用例 |
 | QA → PM 双视角迭代验收（可选，任务前确认） | 宿主机主控（默认）或 Codex CLI | 任务开始前向用户分别确认是否开启 QA / PM 验收；开发与门禁完成后仅执行已开启项（两者都开时严格先 QA 整体测试、再 PM 产品验收，默认由主控亲自执行，用户指定时委派 Codex CLI）。**遵循本地优先**：由宿主机负责本地环境启停、反漂移核验与临时进程收尾；发现已核实问题回原开发分支修复并刷新本地环境直至清零，不为了多轮返工提前提测；仅命中硬缺口且经用户确认后再升级测试服补验；涉及页面统一使用 `ego-browser`，严禁直连正式服写库，仅操作指定隔离试点/测试数据并记录待清理单号 |
 | `git commit` / `push` / 提 PR / 删 worktree / OA 流转 | 宿主机 | 严格在用户已授权范围内执行 |
@@ -128,6 +129,7 @@ Windows 沙盒下 `.git` 通常只读，部分测试写临时目录会触发 `EP
 
 ### 阶段 6：对抗 CR、宿主机验证与双视角验收（CR 上限 3–4 轮）
 - **Code Review**：套用模板 4 **始终使用 Codex CLI**（`invoke-codex.ps1 -Sandbox read-only` 或 `invoke-codex.sh --sandbox read-only`）审阅 `git diff <base>` 与未跟踪源码（可与宿主机测试门禁并行）；主控甄别并安排当前所选编码执行器（`Codex` / `CodeBuddy` / `ZCode`）修复 `P0/P1`（每轮先明确最小修复方案，再委派修改），循环至 `VERDICT: P0=0, P1=0` 或达轮次上限交用户拍板。
+  - **非 Codex 编码执行器自动切换 Codex**：若当前编码执行器不是 Codex CLI，且 CR 已执行至 **第 5 轮仍未正式通过**（仍有 `P0/P1 > 0`），宿主机核对 `git status --short` 与 `git diff --stat` 后，**自第 5 轮修复起自动切换编码执行器为 Codex CLI**（`invoke-codex.ps1 -Sandbox workspace-write` / `invoke-codex.sh --sandbox workspace-write`）接管后续全部编码/修复任务，并简短告知用户已完成自动切换。
 - **宿主机门禁**：运行完整受影响测试、类型检查、架构/命名门禁与 `git diff --check`，补跑 Codex 沙盒内 `EPERM` 的用例。
 - **可选双视角迭代验收（按任务前确认的开关执行，本地优先、先 QA 后 PM）**：
   - 若用户确认**两项均跳过**，直接进入阶段 7 并显式标注「用户选择跳过」；若中途才补齐流程且此前未询问，进入本步前补问一次。
