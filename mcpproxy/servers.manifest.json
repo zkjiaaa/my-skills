@@ -1,0 +1,96 @@
+{
+  "version": 1,
+  "mcpproxy": {
+    "repo": "smart-mcp-proxy/mcpproxy-go",
+    "default_version": "latest",
+    "listen": "127.0.0.1:8080",
+    "routing_mode": "direct",
+    "direct_tool_response_mode": "full",
+    "tools_limit": 15,
+    "call_tool_timeout": "2m0s",
+    "init_timeout": "1m30s"
+  },
+  "servers": [
+    {
+      "name": "gitee",
+      "description": "Gitee official MCP server (repos, PRs, issues, code search)",
+      "platforms": [
+        "windows",
+        "macos"
+      ],
+      "protocol": "streamable-http",
+      "url": "https://api.gitee.com/mcp",
+      "auth": {
+        "type": "bearer",
+        "secret_key": "gitee_token",
+        "env_var": "GITEE_MCP_TOKEN",
+        "prompt": "Gitee MCP Bearer Token (from Gitee personal access token)"
+      },
+      "enabled": true
+    },
+    {
+      "name": "openpencil",
+      "description": "OpenPencil remote design MCP server",
+      "platforms": [
+        "windows",
+        "macos"
+      ],
+      "protocol": "streamable-http",
+      "url": "https://opendisan.risevip.com/mcp",
+      "auth": {
+        "type": "bearer",
+        "secret_key": "openpencil_token",
+        "env_var": "OPENPENCIL_MCP_TOKEN",
+        "prompt": "OpenPencil MCP Bearer Token"
+      },
+      "enabled": true
+    },
+    {
+      "name": "codegraph",
+      "description": "Local code graph index MCP (@colbymchenry/codegraph)",
+      "platforms": [
+        "windows",
+        "macos"
+      ],
+      "protocol": "stdio",
+      "installer": "npm-global",
+      "package": "@colbymchenry/codegraph",
+      "entrypoint_rel": "@colbymchenry/codegraph/npm-shim.js",
+      "extra_args": [
+        "serve",
+        "--mcp"
+      ],
+      "env": {
+        "CODEGRAPH_CATCHUP_GATE_TIMEOUT_MS": "5000",
+        "CODEGRAPH_EXPLORE_MAX_CHARS": "16000",
+        "CODEGRAPH_MCP_TOOLS": "explore,callers,impact,search",
+        "CODEGRAPH_PROJECT_IDLE_TIMEOUT_MS": "120000",
+        "CODEGRAPH_TELEMETRY": "0",
+        "CODEGRAPH_WATCH_DEBOUNCE_MS": "500"
+      },
+      "enabled": true
+    },
+    {
+      "name": "windows-computer-use",
+      "description": "Safe background-only Windows UI automation MCP (windows-computer-use-mcp==0.4.3)",
+      "platforms": [
+        "windows"
+      ],
+      "protocol": "stdio",
+      "installer": "python-venv",
+      "python_version": "3.12",
+      "package": "windows-computer-use-mcp",
+      "package_version": "0.4.3",
+      "source_script": "mcpproxy/windows-computer-use/background.py",
+      "target_subdir": "windows-computer-use",
+      "script_name": "background.py",
+      "python_flags": [
+        "-I",
+        "-u",
+        "-X",
+        "utf8"
+      ],
+      "enabled": true
+    }
+  ]
+}

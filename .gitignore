@@ -18,3 +18,12 @@ __pycache__/
 *.bak
 *.tmp
 *.log
+
+# Local secrets (never commit tokens or API keys)
+.env
+.env.*
+!.env.example
+*.local.json
+mcp-secrets.json
+mcp-secrets.*.json
+!mcp-secrets.example.json
