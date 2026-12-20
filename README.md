@@ -38,6 +38,7 @@ my-skills/
 | `ui-design-system-sop` | `gemini` + `codex` + `agents` | 端到端去 AI 味 UI/UX 设计系统与 Design-to-Code 落地 SOP（OpenPencil 探索 + W3C Tokens + 12 组件库 + Tailwind v4 隔离 + 设计师/PM 真机验收） |
 | `web-design-guidelines` | `gemini` + `codex` + `agents` | Vercel 官方 Web Interface Guidelines（100+ 条 UI/无障碍/表单/焦点/排版 `file:line` 审查门禁，来源 `vercel-labs/agent-skills`） |
 | `ui-review` | `gemini` + `codex` + `agents` | 对抗式只读 UI Review 技能（类 Code Review：`PASS`/`NEEDS_CHANGES` + `P0/P1/P2` + 7 维静态检查 + 真机像素几何体检脚本） |
+| `collab-ui-workflow` | `gemini` (`~/.gemini/config/skills.json`) | 多模型协作页面 UI/UX 优化工作流（`collab-dev-workflow` 孪生技能：OpenPencil 设计 vs 直接 UI Review 双主路径、冻结契约、三门禁 Before/After 验收与多 CLI 编码） |
 
 ## 日常迭代流程
 

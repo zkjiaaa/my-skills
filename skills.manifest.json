@@ -111,6 +111,14 @@
         "agents"
       ],
       "notes": "对抗式只读 UI Review 审查技能（7 维静态 CSS/间距/对比度/无障碍/交互安全检查 + ego-browser 真机像素几何扫描脚本 + P0/P1/P2 分级与 PASS/NEEDS_CHANGES 裁决）"
+    },
+    {
+      "name": "collab-ui-workflow",
+      "path": "skills/collab-ui-workflow",
+      "targets": [
+        "gemini"
+      ],
+      "notes": "多模型协作页面 UI/UX 优化工作流（collab-dev-workflow 孪生技能：OpenPencil 设计流程 vs 直接 UI Review 双主路径、冻结设计契约、三门禁 Before/After 验收、多 CLI 编码与 5 轮自动切回 Codex）"
     }
   ]
 }
