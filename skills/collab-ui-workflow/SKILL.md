@@ -5,9 +5,10 @@ description: >-
   `collab-dev-workflow`), pairing Antigravity (orchestration, visual/UX diagnosis,
   OpenPencil design & optional offline HTML before/after prototype, live `ego-browser`
   Design QA, optional QA/PM acceptance, Git delivery) with Codex CLI (`codex exec`)
-  for independent UI/UX diagnosis, design-contract review, adversarial `ui-review`,
-  and default UI coding, plus optional coding executors (CodeBuddy CLI / ZCode CLI)
-  with 5-round auto-fallback to Codex. Routes cleanly between two front-door tracks —
+  for independent UI/UX diagnosis, design-contract review, adversarial `ui-review`
+  (`gpt-6.3-astra`), and UI coding (`gpt-6.3-astra` default or `gpt-6.1-sol`), plus
+  optional coding executors (CodeBuddy CLI / ZCode CLI) with 5-round auto-fallback
+  to `Codex gpt-6.3-astra`. Routes cleanly between two front-door tracks —
   OpenPencil visual redesign vs direct `ui-review` audit & polish — while invoking
   `ui-review`, `web-design-guidelines`, and optional `ui-design-system-sop` as
   submodules. Use whenever the user asks to optimize, polish, audit, or redesign
@@ -33,7 +34,7 @@ description: >-
    - **条件子模块调用** `ui-design-system-sop`：仅当用户在路径 A 中选择「采用其推荐美学体系（Midday × Twenty × Geist）」或「全站设计系统 / OpenPencil 组件库建设」时，**以子模块模式按需提取其美学规则、W3C Tokens 与 OpenPencil 画图规范**，严禁递归触发该 SOP 内部的重复提问或重复审校循环。
 2. **尊重执行归属与用户选择**：
    - 约定由 Codex CLI / CodeBuddy CLI / ZCode CLI 执行的诊断、审校、编码或修复，**必须实际调用对应脚本**，禁止主控暗中代写。
-   - **调研、方案审校与对抗 `ui-review` 始终由 Codex CLI（`read-only`）独立负责**；仅 UI 编码与修复支持按阶段 1 开关切换至 CodeBuddy CLI 或 ZCode CLI（即使编码也是 Codex，对抗复审也必须另开独立 `read-only` 会话直接读真实 `git diff`）。
+   - **调研、方案审校与对抗 `ui-review` 始终由 Codex CLI（`read-only`，固定 `gpt-6.3-astra`）独立负责**；仅 UI 编码与修复支持按阶段 1 开关切换至 `Codex CLI (gpt-6.1-sol)`、`CodeBuddy CLI` 或 `ZCode CLI`（即使编码也走 Codex，对抗复审也必须另开独立 `read-only` 会话以 `gpt-6.3-astra` 直接读真实 `git diff`）。
 3. **冻结设计契约，根治多模型审美摇摆**：
    - 编码前必须形成并冻结 **设计契约**（视觉基准、改造项编号 `UI-01...`、Token/组件策略、关键交互与 `Non-Goals`）。
    - 所有审查与走查意见强制分为 4 类：**① 客观缺陷**（间距撞车/裁切/溢出/焦点丢失/对比度不足）、**② 设计契约偏差**（与已拍板设计稿或清单不符）、**③ 主观审美建议**（仅记录，**不自动阻断**）、**④ 新需求**（排除出本轮范围）。**任何模型无权以个人审美偏好推翻用户已拍板的设计方向。**
@@ -44,11 +45,11 @@ description: >-
 6. **收敛闸门与 5 轮自动切回 Codex（与 `collab-dev-workflow` 保持一致）**：
    - **方案 / 契约审校**：默认最多 **2–3 轮**，`P0/P1` 清零即 `GO`。
    - **视觉方向探索**：OpenPencil 探索默认最多出 **2 个方向**；原型调整连续 2 轮方向反复时暂停交用户裁决。
-   - **对抗 UI Review + Design QA 修复循环**：Codex 编码默认最多 **3–4 轮**；非 Codex 编码执行器（`CodeBuddy CLI` / `ZCode CLI`）允许推进至第 5 轮审查。三项门禁均达 `PASS` 即放行（标准闭环要求 `P0/P1` 清零；深度验收额外清零约定范围内 `P2`）。
-   - **非 Codex 执行器第 5 轮自动切回 Codex**：当编码执行器为 `CodeBuddy CLI` 或 `ZCode CLI` 时，若审查修复循环执行至 **第 5 轮仍未正式通过**（仍有阻断项），**自第 5 轮修复起自动转为 Codex CLI（`workspace-write`）接管后续全部编码与修复**（先核对 `git status --short` / `git diff --stat` 保留已有有效改动，简短告知用户已切换并无缝续完；切回后最多再跑 **2 轮** Codex 收敛复验，仍未清零则暂停交用户拍板）。
+   - **对抗 UI Review + Design QA 修复循环**：`Codex (gpt-6.3-astra)` 编码默认最多 **3–4 轮**；非主力编码执行器（`Codex (gpt-6.1-sol)` / `CodeBuddy CLI` / `ZCode CLI`）允许推进至第 5 轮审查。三项门禁均达 `PASS` 即放行（标准闭环要求 `P0/P1` 清零；深度验收额外清零约定范围内 `P2`）。
+   - **非 `Codex gpt-6.3-astra` 执行器第 5 轮自动升配切回主力模型**：当编码执行器为 `Codex (gpt-6.1-sol)`、`CodeBuddy CLI` 或 `ZCode CLI` 时，若审查修复循环执行至 **第 5 轮仍未正式通过**（仍有阻断项），**自第 5 轮修复起自动升配转为 `Codex CLI (gpt-6.3-astra, workspace-write)` 接管后续全部编码与修复**（先核对 `git status --short` / `git diff --stat` 保留已有有效改动，简短告知用户已切换并无缝续完；切回后最多再跑 **2 轮** Codex 收敛复验，仍未清零则暂停交用户拍板）。
    - **止损（最高优先级）**：无论当前使用何种执行器，只要同一缺陷连续 2 轮修复未收敛、出现主观样式来回摇摆、或命中 `Non-Goals` / 外部登录阻塞时，**优先立刻暂停**并汇总交用户拍板（不等满轮次）。
 7. **提示词文件化 & 默认模型约定**：
-   - 长提示词统一落盘 `<artifactDir>/scratch/codex-ui-<topic>-<role>-prompt[-vN].md`，结果经统一启动器的 `--out-file`（macOS/Linux `.sh`）或 `-OutFile`（Windows `.ps1`）落同目录；Codex 默认模型与 `collab-dev-workflow` 对齐（`gpt-6.3-astra`，不重复探 `--help`）。
+   - 长提示词统一落盘 `<artifactDir>/scratch/codex-ui-<topic>-<role>-prompt[-vN].md`，结果经统一启动器的 `--out-file`（macOS/Linux `.sh`）或 `-OutFile`（Windows `.ps1`）落同目录；Codex 默认模型与 `collab-dev-workflow` 对齐（默认 `gpt-6.3-astra`；编码阶段选用 `Codex (gpt-6.1-sol)` 时传 `-Model gpt-6.1-sol` / `--model gpt-6.1-sol` 并直接继承本机 `~/.codex/config.toml` 的推理强度与 `service_tier`，审校与对抗 `ui-review` 始终固定 `gpt-6.3-astra`，不重复探 `--help`）。
 
 ---
 
@@ -76,8 +77,8 @@ description: >-
    - **① 优化路径**：`走 OpenPencil 设计流程`（视觉/布局重构；复杂交互可按需附带离线 HTML 改前↔改后交互原型） vs `直接走 UI Review 体检优化`（跳过画稿，直接全量静态+真机抓问题并修到通过）
    - **② 视觉风格基准**（仅路径 A 展示；路径 B 默认静默延续现有设计体系）：`延续现有设计体系` / `采用推荐美学体系（如 ui-design-system-sop 的 Midday × Twenty × Geist）` / `用户指定参考`
    - **③ 验收深度**：`标准闭环（默认）`（必跑 Codex 静态 `ui-review` + 真机 Design QA 像素走查 + 受影响核心路径回归，`P0/P1` 清零） vs `深度验收`（额外追加完整 QA 功能回归 + PM 全链路体验终验 + 约定范围内 `P2` 清零）
-   - **④ 编码执行器**（仅本机检测到 `codebuddy` 或 `zcode` 可用且未显式指定时展示）：`Codex CLI（默认）` / `CodeBuddy CLI` / `ZCode CLI`（审校与对抗 `ui-review` 始终固定 Codex）
-3. 显式记录锁定配置（如 `路径: B-直接UI Review | 视觉: 延续现有 | 验收: 标准 | 编码: Codex`）并贯通全程。
+   - **④ 编码执行器**（未显式指定时展示；`CodeBuddy` / `ZCode` 仅在本机可用时动态列出）：`Codex CLI · gpt-6.3-astra（默认）` / `Codex CLI · gpt-6.1-sol` / 本机可用的 `CodeBuddy CLI` / `ZCode CLI`（审校与对抗 `ui-review` 始终固定 `Codex gpt-6.3-astra`）
+3. 显式记录锁定配置（如 `路径: B-直接UI Review | 视觉: 延续现有 | 验收: 标准 | 编码: Codex(gpt-6.1-sol)`）并贯通全程。
 
 ### 阶段 2：现状取证与 UI/UX 联合诊断（建立 Before 基线）
 - 读取目标仓库的 Design Tokens、全局 CSS、组件源码与 CSP 配置（遵循 `ui-review` Step 1）。
@@ -106,7 +107,8 @@ description: >-
 - 宿主机确认工作区状态（按需建隔离 worktree / 装依赖）。
 - 套用 [references/prompt-templates.md](./references/prompt-templates.md) **模板 3** 编写执行提示词，写明冻结设计契约/编号清单、Token 约束、文件白名单、禁改业务逻辑红线与 `EPERM` 止损规则。
 - **按阶段 1 锁定的编码执行器启动**（统一复用 `../collab-dev-workflow/scripts/` 跨平台启动器）：
-  - `Codex`（默认）：`invoke-codex.{sh,ps1}`（`workspace-write`）
+  - `Codex (gpt-6.3-astra)`（默认）：`invoke-codex.{sh,ps1}`（`workspace-write`，默认即 `gpt-6.3-astra`）
+  - `Codex (gpt-6.1-sol)`（可选写码模型）：`invoke-codex.ps1 -Sandbox workspace-write -Model gpt-6.1-sol` / `invoke-codex.sh --sandbox workspace-write --model gpt-6.1-sol`（推理强度与 `service_tier` 直接继承本机 `~/.codex/config.toml`；若中途模型限流/异常则去掉 `-Model` 无缝升配回 `gpt-6.3-astra`）
   - `CodeBuddy`：`invoke-codebuddy.{sh,ps1}`（遵循 `../collab-dev-workflow/references/codebuddy-cli-runbook.md`）
   - `ZCode`：`invoke-zcode.{sh,ps1}`（遵循 `../collab-dev-workflow/references/zcode-cli-runbook.md`）
 - 编码完成后，宿主机立即核查 `git status --short` 白名单，并运行构建/类型检查/受影响单测（UI 改动优先验证生产构建产物，避免 dev HMR 掩盖 CSS 打包或 CSP 问题）。
@@ -114,7 +116,7 @@ description: >-
 ### 阶段 6：三重验收门禁与迭代闭环
 遵循**「本地环境优先，严禁直连正式服写库」**原则，每次修复后必须确认构建/刷新生效再复验：
 
-1. **门禁 1 · Codex 静态对抗 UI Review（独立 `read-only` 会话）**：
+1. **门禁 1 · Codex 静态对抗 UI Review（独立 `read-only` 会话，固定 `gpt-6.3-astra`）**：
    - 套用 [references/prompt-templates.md](./references/prompt-templates.md) **模板 4**，执行 `ui-review` Mode A + `web-design-guidelines` 去重审查，每条发现强制归类（`客观缺陷` / `契约偏差` / `主观审美建议` / `新需求`）并输出 `Verdict: PASS | NEEDS_CHANGES | BLOCKED`（缺必要上下文或无法完成核验时返回 `BLOCKED`）。
 2. **门禁 2 · 宿主机真机 Design QA 像素走查（`ego-browser` 必跑）**：
    - 在本地最新运行构建上，按与阶段 2 **完全一致的路由、账号角色、样本数据与适用视口（桌面 `1440×900`，及适用范围内的移动端 `390×844`）**重跑 `ui-review` Mode B 几何扫描脚本并抓取 **After 截图**（含打开的抽屉/弹窗/Tab 态）。
@@ -124,7 +126,7 @@ description: >-
    - **深度验收（阶段 1 勾选时）**：严格按 **先 QA（测试工程师）全模块功能回归 → 修复并刷新本地环境 → 再 PM（产品经理）全链路体验终验** 串行闭环，同时清零契约中约定的 `P2` 打磨项。
 4. **修复与切回循环**：
    - 任一门禁未达 `PASS` 时，主控独立甄别并列出最小修复方案，委派当前编码执行器修复 → 宿主机重建刷新 → 进入下一轮增量复验（仅复核未关闭项与本轮改动引入的回归）；**三项门禁全部达成 `PASS` 方可进入阶段 7**。
-   - 非 Codex 执行器若执行至 **第 5 轮仍未通过**（且未先触发连续 2 轮同缺陷止损），自第 5 轮修复起自动切回 **Codex CLI（`workspace-write`）** 接管后续修复（最多再跑 2 轮收敛复验）并告知用户。
+   - 非 `Codex gpt-6.3-astra` 执行器（`Codex (gpt-6.1-sol)` / `CodeBuddy` / `ZCode`）若执行至 **第 5 轮仍未通过**（且未先触发连续 2 轮同缺陷止损），自第 5 轮修复起自动升配切回 **Codex CLI（`gpt-6.3-astra` / `workspace-write`）** 接管后续修复（最多再跑 2 轮收敛复验）并告知用户。
    - 收尾时清理临时浏览器任务空间（`task.finish({ keep: [] })`）与本次临时拉起的本地服务进程（除非用户要求保留预览）。
 
 ### 阶段 7：Before / After 交付收尾

@@ -5,24 +5,25 @@ description: >-
   agent (orchestration, research synthesis, independent judgment, optional
   `generative_ui` interactive sketch before coding, host verification, optional
   QA/PM acceptance, Git/OA delivery) with Codex CLI (`codex exec`) for
-  independent research, requirement/tech-design review, adversarial code review,
-  and default coding, plus optional coding executors (CodeBuddy CLI / ZCode CLI)
-  for code/test implementation and fix rounds. Use when the user asks to produce
-  requirement and technical design documents, generate pre-execution requirement
-  sketches, craft prompts or delegate plan reviews, PR merges, coding, code
-  reviews, or acceptance testing to Codex / CodeBuddy / ZCode CLI, or run the
-  full "需求 -> 方案 -> Codex 审校 -> 可选草图 -> 编码 -> CR -> 可选验收"
+  independent research, requirement/tech-design review, adversarial code review
+  (`gpt-6.3-astra`), and coding (`gpt-6.3-astra` default or `gpt-6.1-sol`), plus
+  optional coding executors (OpenCode CLI / CodeBuddy CLI / ZCode CLI) for
+  code/test implementation and fix rounds. Use when the
+  user asks to produce requirement and technical design documents, generate
+  pre-execution requirement sketches, craft prompts or delegate plan reviews, PR
+  merges, coding, code reviews, or acceptance testing to Codex / OpenCode /
+  CodeBuddy / ZCode CLI, or run the full "需求 -> 方案 -> Codex 审校 -> 可选草图 -> 编码 -> CR -> 可选验收"
   workflow. Do not use for simple Q&A, direct read-only code lookups, or trivial
   edits when neither requirement docs nor CLI delegation is requested.
 ---
 
-# 多模型协作研发工作流（Antigravity + Codex / CodeBuddy / ZCode）
+# 多模型协作研发工作流（Antigravity + Codex / OpenCode / CodeBuddy / ZCode）
 
-本技能固化「主控编排（Antigravity）+ 独立审校/对抗 CR（Codex CLI）+ 可选多 CLI 编码执行器（Codex / CodeBuddy / ZCode）」的跨项目协作闭环，覆盖**需求与技术文档产出**、**提示词编写**和**Windows PowerShell / macOS & Linux Bash 下的 CLI 交互**（Windows 统一调 `scripts/invoke-*.ps1`，macOS / Linux 统一调 `scripts/invoke-*.sh`）。
+本技能固化「主控编排（Antigravity）+ 独立审校/对抗 CR（Codex CLI）+ 可选多 CLI 编码执行器（Codex / OpenCode / CodeBuddy / ZCode）」的跨项目协作闭环，覆盖**需求与技术文档产出**、**提示词编写**和**Windows PowerShell / macOS & Linux Bash 下的 CLI 交互**（Windows 统一调 `scripts/invoke-*.ps1`，macOS / Linux 统一调 `scripts/invoke-*.sh`）。
 
 ## 一、核心原则与红线
 
-1. **尊重执行归属，禁止悄悄越代**：用户要求或当前步骤约定由 Codex CLI（或所选编码执行器 CodeBuddy CLI / ZCode CLI）执行的调研、审阅、编码或验收，**必须实际调用对应脚本**，禁止主控自行改完代码代替委派；宿主机负责环境准备、白名单核验、全量验证与 Git/OA 交付。**调研、方案审校与对抗 CR 始终由 Codex CLI 独立负责**；仅编码与修复环节支持按阶段 1 选项切换至可选的 CodeBuddy CLI 或 ZCode CLI。
+1. **尊重执行归属，禁止悄悄越代**：用户要求或当前步骤约定由 Codex CLI（或所选编码执行器 OpenCode CLI / CodeBuddy CLI / ZCode CLI）执行的调研、审阅、编码或验收，**必须实际调用对应脚本**，禁止主控自行改完代码代替委派；宿主机负责环境准备、白名单核验、全量验证与 Git/OA 交付。**调研、方案审校与对抗 CR 始终由 Codex CLI（固定 `gpt-6.3-astra`）独立负责**；仅编码与修复环节支持按阶段 1 选项切换至 `Codex CLI (gpt-6.1-sol)` 或本机可用的 `OpenCode CLI` / `CodeBuddy CLI` / `ZCode CLI`。
 2. **独立判断，不盲从反馈**：Codex 返回审阅或 CR 报告后，主控必须对照一手源码、官方文档与最佳实践独立甄别「必须修（`P0/P1`）」与「非必须/过度防御（`P2/P3`）」，逐项说明采纳或拒绝依据，不得机械照单全收。
 3. **官方文档优先，强制 `ego-browser` 实查，代码简洁务实**：
    - **触发即实查（禁凭记忆）**：凡涉及新增/升级依赖、框架迁移、仓库内无先例的第三方 API/配置、安全/权限/数据库迁移/并发/底层 API，或双方对库/平台行为有分歧及计划外报错修复，**必须先核对本地锁定版本源码/类型定义，并强制使用 `ego-browser` 获取一手官方文档与搜索最佳实践**（纯内部业务逻辑可显式标注 `不适用` 跳过）。
@@ -31,13 +32,13 @@ description: >-
 4. **审校收敛闸门（严防扣细节死循环）**：
    - **文档 / 方案终审**：默认最多 **2–3 轮**。`P0/P1` 清零即判 **`GO`**；`P2/P3`（含格式、措辞、非阻断边角）仅列清单记录，**不阻断开工**。
    - **Code Review 循环**：默认最多 **3–4 轮**。`VERDICT: P0=0, P1=0` 即判通过，停止继续打磨细节。
-   - **非 Codex 编码执行器 5 轮 CR 自动切回 Codex**：当本任务编码执行器不是 Codex CLI（例如 `CodeBuddy CLI` / `ZCode CLI`）时，若 CR 循环已执行至 **第 5 轮仍未正式通过**（第 5 轮 CR 裁决仍有阻断项，未达成 `VERDICT: P0=0, P1=0`），**自第 5 轮修复起自动转为使用 Codex CLI**（`invoke-codex.ps1 -Sandbox workspace-write` / `invoke-codex.sh --sandbox workspace-write`）接管后续编码与修复任务（先由宿主机核对 `git status --short` / `git diff --stat` 保留已有有效改动，简短告知用户已自动切换并无缝续完，不再继续用原非 Codex 执行器空转）。
-   - **可选草图、双视角验收与可选编码执行器（任务前同机确认）**：**需求交互草图（Sketch）**、**QA（测试工程师）整体测试**与**PM（产品经理）验收**均为独立可选项；此外，当本机检测到 `codebuddy` 或 `zcode`（含桌面端内置 `resources\glm\zcode.cjs` 或 macOS `/Applications/ZCode.app/Contents/Resources/glm/zcode.cjs`）任一可用且用户未在首轮显式指定时，**一并在阶段 1 的 `ask_question` 中增加第 4 项开关「编码执行器：`Codex CLI（默认）` / 本机可用的 `CodeBuddy CLI` / `ZCode CLI`（均仅负责写代码与修复，审校与 CR 仍走 Codex）」**（纯只读/仅文档/仅审校单步任务免问；用户首轮已点名某个编码执行器时直接锁定不重复问；本机两者均无时静默默认 Codex）：
+   - **非 `Codex gpt-6.3-astra` 编码执行器 5 轮 CR 自动升配切回主力模型**：当本任务编码执行器不是默认 `Codex CLI (gpt-6.3-astra)`（例如 `Codex CLI (gpt-6.1-sol)` / `OpenCode CLI` / `CodeBuddy CLI` / `ZCode CLI`）时，若 CR 循环已执行至 **第 5 轮仍未正式通过**（第 5 轮 CR 裁决仍有阻断项，未达成 `VERDICT: P0=0, P1=0`），**自第 5 轮修复起自动升配转为使用 `Codex CLI (gpt-6.3-astra)`**（`invoke-codex.ps1 -Sandbox workspace-write` / `invoke-codex.sh --sandbox workspace-write`，不覆写模型即走默认 `gpt-6.3-astra`）接管后续编码与修复任务（先由宿主机核对 `git status --short` / `git diff --stat` 保留已有有效改动，简短告知用户已自动切换并无缝续完，不再继续用原执行器空转）。
+   - **可选草图、双视角验收与可选编码执行器（任务前同机确认）**：**需求交互草图（Sketch）**、**QA（测试工程师）整体测试**与**PM（产品经理）验收**均为独立可选项；此外，凡涉及代码改动且用户未在首轮显式指定编码执行器时，**一并在阶段 1 的 `ask_question` 中增加第 4 项开关「编码执行器：`Codex CLI · gpt-6.3-astra（默认）` / `Codex CLI · gpt-6.1-sol` / 本机可用的 `OpenCode CLI` / `CodeBuddy CLI` / `ZCode CLI`（均仅负责写代码与修复，调研、方案审校与对抗 CR 始终固定走 `Codex gpt-6.3-astra`）」**（纯只读/仅文档/仅审校单步任务免问；用户首轮已点名某个编码执行器或写码模型时直接锁定不重复问；其中 `opencode`、`codebuddy`、`zcode`（含桌面端内置 `resources\glm\zcode.cjs` 或 macOS `/Applications/ZCode.app/Contents/Resources/glm/zcode.cjs`）仅在本机检测到可用时动态列出）：
      - 若开启**需求交互草图**：在需求文档与技术文档定稿后、**正式开始编码执行前**，默认统一由宿主机主控（Antigravity）根据需求文档与技术方案（存量系统改造须先对照真实前端源码，复杂多页再用 `ego-browser` 实看）生成 **100% 离线自包含的可交互 HTML 草图**，内置「现网态 ↔ 目标态」切换与差异高亮标注，供用户一眼看清与当前系统的区别并确认；如有调整同步回写文档，确认通过后再启动编码（阶段 1–2 若用户提前要求画方向对齐草图，亦沿用同一套差异对比规范）。
      - 若开启 **QA / PM 验收**：遵循**「本地开发环境优先闭环，硬缺口经确认再升级测试服」**原则（不新增阶段 1 提问）。编码与门禁完成后，默认直接启动并使用**完整本地开发环境**（本地 Docker/后端服务 + 本地数据库/Redis + 前端 `development` 模式直连本地后端，或本地桌面端；**不要默认用 `--mode test` 连远程测试 API 或手写浏览器 XHR Mock 替代本地开发环境**，仅在本地后端确实无法启动或用户明确要求纯前端 Mock 时才降级并说明），按已开启项严格顺序迭代：**「先 QA（测试工程师）整体测试 → 原开发分支修复并刷新本地环境 → 再 PM（产品经理）验收 → 原开发分支修复并刷新本地环境」**；只要本轮任一已开启阶段做过修复，就自动再跑下一轮复验，直到连续一整轮所有已开启阶段均无待修问题。**本地闭环清零前严禁为验收提前合入 `test` 推测试服**；本地全部清零且无本地无法覆盖的硬缺口即判验收通过；仅存在硬缺口（或用户明确指定测试服）时，说明具体缺口并经用户确认后再提测补验对应子项。
-   - 达轮次上限（非 Codex 编码执行器若执行至第 5 轮 CR 仍未正式通过，须先按上述规则自动切回 Codex CLI 接管编码），或连续两轮仅剩非阻断项 / 因补丁引发的新边角矛盾、同一验收缺陷连续 2 轮反复未收敛，或命中 `Non-Goals`/需拍板取舍/外部环境与人工登录阻塞时，**立刻暂停循环**，汇总剩余项、影响与推荐取舍交用户拍板。
+   - 达轮次上限（非 `Codex gpt-6.3-astra` 编码执行器若执行至第 5 轮 CR 仍未正式通过，须先按上述规则自动升配切回 `Codex gpt-6.3-astra` 接管编码），或连续两轮仅剩非阻断项 / 因补丁引发的新边角矛盾、同一验收缺陷连续 2 轮反复未收敛，或命中 `Non-Goals`/需拍板取舍/外部环境与人工登录阻塞时，**立刻暂停循环**，汇总剩余项、影响与推荐取舍交用户拍板。
 5. **提示词文件化与版本化**：所有长提示词写入会话 `<artifactDir>/scratch/`（如 `codex-<topic>-<role>-prompt[-vN].md`），结果经 `-o` 落盘到同目录，不把长文本硬塞命令行参数。
-6. **固定默认模型且不重复探 `--help`**：Codex CLI 默认模型统一使用 **`gpt-6.3-astra`**（[invoke-codex.ps1](./scripts/invoke-codex.ps1) / [invoke-codex.sh](./scripts/invoke-codex.sh) 均已默认指定，与本机 `~/.codex/config.toml` 对齐；仅在轻量并发扫描或用户明确要求时通过 `-Model` / `--model` 覆写）。按当前系统直接调用对应脚本（Windows 用 `.ps1`，macOS / Linux 用 `.sh`）或按 [codex-cli-runbook.md](./references/codex-cli-runbook.md) 配方执行；仅在 CLI 报错提示参数不兼容或升级后才重新检查 `codex exec --help`。
+6. **固定默认模型且不重复探 `--help`**：Codex CLI 默认模型统一使用 **`gpt-6.3-astra`**（[invoke-codex.ps1](./scripts/invoke-codex.ps1) / [invoke-codex.sh](./scripts/invoke-codex.sh) 均已默认指定，与本机 `~/.codex/config.toml` 对齐）。当阶段 1 编码执行器选择 **`Codex CLI (gpt-6.1-sol)`** 时，仅在编码与修复阶段通过 `-Model gpt-6.1-sol` / `--model gpt-6.1-sol` 覆写模型（推理强度与 `service_tier` 直接继承本机 `~/.codex/config.toml`），调研、方案审校与对抗 CR 始终保持 `gpt-6.3-astra`；其余轻量并发扫描或用户明确要求时亦可通过 `-Model` / `--model` 覆写。按当前系统直接调用对应脚本（Windows 用 `.ps1`，macOS / Linux 用 `.sh`）或按 [codex-cli-runbook.md](./references/codex-cli-runbook.md) 配方执行；仅在 CLI 报错提示参数不兼容或升级后才重新检查 `codex exec --help`。
 7. **不复制单仓库与专用技能规则**（按需路由给唯一 owner）：
    - `crosstrade-v2` 任务流程、命名门禁与评审 → `mylevis-dev-workflow`、`mylevis-naming-standards`、`mylevis-code-review`
    - OA 面向测试的需求正文 → `twzg-oa-requirements`；创建普通 OA 任务 → `oa-task-create`
@@ -66,11 +67,11 @@ Windows 沙盒下 `.git` 通常只读，部分测试写临时目录会触发 `EP
 |---|---|---|
 | 需求澄清、架构取舍、反馈甄别 | 宿主机（主控） | 结合官方文档与源码做最终判断，控制收敛 |
 | 官方文档查阅与最佳实践搜索 | 宿主机（默认）或 Codex CLI | **强制使用 `ego-browser`**；日常由宿主机查完后将版本、URL 与关键结论内联进 `scratch/` 提示词，保持 Codex `read-only` / `workspace-write` 最小权限 |
-| 外部/竞品调研、方案审阅、对抗 CR | Codex CLI（`read-only`） | 独立视角挑战假设，给出 `P0–P3` 与 `GO/NO-GO`（若需 Codex 直调 `ego-browser` 调研则见 runbook 沙盒说明） |
+| 外部/竞品调研、方案审阅、对抗 CR | Codex CLI（`read-only`，固定 `gpt-6.3-astra`） | 独立视角挑战假设，给出 `P0–P3` 与 `GO/NO-GO`（若需 Codex 直调 `ego-browser` 调研则见 runbook 沙盒说明） |
 | 需求交互草图生成与对齐（可选，任务前确认） | 宿主机主控（纯离线 HTML / 内联 `generative_ui`） | 任务开始前与 QA / PM 同机确认开关；阶段 4 编码前正式把关（阶段 1–2 亦可按需提前画方向对齐草图）；存量改造须还原真实上下游入口并内置「现网态 ↔ 目标态」切换与差异高亮标注，确认变更回写文档后再开工 |
 | worktree 创建、`git merge --no-commit`、装依赖 | 宿主机 | 避免沙盒 `.git` 只读和网络/权限阻塞 |
-| 生产代码与单元测试编写 | Codex CLI（`workspace-write`，默认）或 CodeBuddy CLI / ZCode CLI（阶段 1 可选） | 严格限定文件白名单，禁跑 Git 写命令与包安装；走 CodeBuddy 用 [invoke-codebuddy.ps1](./scripts/invoke-codebuddy.ps1) / [invoke-codebuddy.sh](./scripts/invoke-codebuddy.sh)（含 `--disallowedTools` 硬护栏），走 ZCode 用 [invoke-zcode.ps1](./scripts/invoke-zcode.ps1) / [invoke-zcode.sh](./scripts/invoke-zcode.sh)（隔离 worktree + `--attach` 投递 + 可选 `-NoBash` / `--no-bash`）；结束后宿主机必查 `git status` 白名单 |
-| 快速单测自检 | 所选编码执行器（Codex / CodeBuddy / ZCode CLI） | 遇沙盒 `EPERM` 立刻停止重试，回报宿主机；非 Codex 编码执行器（CodeBuddy / ZCode 等）若中途额度耗尽、鉴权失败，或 **CR 已执行至第 5 轮仍未正式通过**，宿主机核对 `git status` 后自动无缝切回 `invoke-codex.ps1` / `invoke-codex.sh` 接管后续编码与修复 |
+| 生产代码与单元测试编写 | Codex CLI（`workspace-write`，默认 `gpt-6.3-astra`；可选 `gpt-6.1-sol`）或 OpenCode CLI / CodeBuddy CLI / ZCode CLI（阶段 1 可选） | 严格限定文件白名单，禁跑 Git 写命令与包安装；走 `Codex (gpt-6.1-sol)` 时经 [invoke-codex.ps1](./scripts/invoke-codex.ps1) / [invoke-codex.sh](./scripts/invoke-codex.sh) 传 `-Model gpt-6.1-sol` / `--model gpt-6.1-sol`（直接继承本机 `config.toml` 推理强度与 `service_tier`）；走 OpenCode 用 [invoke-opencode.ps1](./scripts/invoke-opencode.ps1) / [invoke-opencode.sh](./scripts/invoke-opencode.sh)（`--standalone` + `OPENCODE_CONFIG_CONTENT` 硬拦截 Git/装包，与 Codex 共享 `AGENTS.md` 和 `.agents/skills/`），走 CodeBuddy 用 [invoke-codebuddy.ps1](./scripts/invoke-codebuddy.ps1) / [invoke-codebuddy.sh](./scripts/invoke-codebuddy.sh)（含 `--disallowedTools` 硬护栏），走 ZCode 用 [invoke-zcode.ps1](./scripts/invoke-zcode.ps1) / [invoke-zcode.sh](./scripts/invoke-zcode.sh)（隔离 worktree + `--attach` 投递 + 可选 `-NoBash` / `--no-bash`）；结束后宿主机必查 `git status` 白名单 |
+| 快速单测自检 | 所选编码执行器（Codex / OpenCode / CodeBuddy / ZCode CLI） | 遇沙盒 `EPERM` 立刻停止重试，回报宿主机；非 `Codex gpt-6.3-astra` 编码执行器（`Codex (gpt-6.1-sol)` / `OpenCode` / `CodeBuddy` / `ZCode` 等）若中途额度耗尽、模型/鉴权/网关失败，或 **CR 已执行至第 5 轮仍未正式通过**，宿主机核对 `git status` 后自动无缝升配切回 `invoke-codex.ps1` / `invoke-codex.sh`（默认 `gpt-6.3-astra`）接管后续编码与修复 |
 | 完整测试矩阵、typecheck、命名/架构门禁 | 宿主机 | 补跑全量验证与沙盒 `EPERM` 用例 |
 | QA → PM 双视角迭代验收（可选，任务前确认） | 宿主机主控（默认）或 Codex CLI | 任务开始前向用户分别确认是否开启 QA / PM 验收；开发与门禁完成后仅执行已开启项（两者都开时严格先 QA 整体测试、再 PM 产品验收，默认由主控亲自执行，用户指定时委派 Codex CLI）。**遵循本地优先**：由宿主机负责本地环境启停、反漂移核验与临时进程收尾；发现已核实问题回原开发分支修复并刷新本地环境直至清零，不为了多轮返工提前提测；仅命中硬缺口且经用户确认后再升级测试服补验；涉及页面统一使用 `ego-browser`，严禁直连正式服写库，仅操作指定隔离试点/测试数据并记录待清理单号 |
 | `git commit` / `push` / 提 PR / 删 worktree / OA 流转 | 宿主机 | 严格在用户已授权范围内执行 |
@@ -80,12 +81,12 @@ Windows 沙盒下 `.git` 通常只读，部分测试写临时目录会触发 `EP
 按阶段按需读取 `references/`，不一次性加载全部参考文件。
 
 ### 阶段 1：摸底与前置确认
-- **前置确认可选开关**（凡涉及代码改动/交付的任务；纯只读调研、仅审方案、仅 CR 或仅写文档的单步任务免问）：若用户首轮未明确选择，**任务开始执行时必须用 `ask_question` 一次性分别询问以下三项**（本机检测到 `codebuddy` 或 `zcode` 任一可用且用户未显式指定编码执行器时，同机附上第 4 项）：
+- **前置确认可选开关**（凡涉及代码改动/交付的任务；纯只读调研、仅审方案、仅 CR 或仅写文档的单步任务免问）：若用户首轮未明确选择，**任务开始执行时必须用 `ask_question` 一次性分别询问以下四项**（用户首轮已显式指定的项直接锁定不重复问；第 4 项中的 `OpenCode` / `CodeBuddy` / `ZCode` 仅在本机检测到可用时动态展示）：
   1. **需求交互草图**：写完需求与技术文档后、正式开始编码前，是否需要根据需求文档生成可交互 HTML 草图？
   2. **功能整体测试（QA）**：本次功能完成后，是否需要以**测试工程师（QA）**视角整体测试？
   3. **产品经理验收（PM）**：本次功能完成后，是否需要以**产品经理（PM）**视角验收？
-  4. **编码执行器（仅本机 `codebuddy` 或 `zcode` 可用且未显式指定时提问）**：本次编码与修复阶段走 **Codex CLI（默认）** 还是本机可用的 **CodeBuddy CLI** / **ZCode CLI**（均仅负责写码/修复，方案审校与对抗 CR 仍走 Codex）？
-  - 将确认结果（`草图: 开启/跳过`，`QA: 开启/跳过`，`PM: 开启/跳过`，`编码执行器: Codex/CodeBuddy/ZCode`）显式记录并贯通后续阶段；若直接从已有文档切入编码或 PR 融合阶段且此前未确认，同样在正式开始执行前补问一次。
+  4. **编码执行器（未显式指定时提问）**：本次编码与修复阶段走 **`Codex CLI · gpt-6.3-astra（默认）`**、**`Codex CLI · gpt-6.1-sol`**，还是本机可用的 **OpenCode CLI** / **CodeBuddy CLI** / **ZCode CLI**（均仅负责写码/修复，方案审校与对抗 CR 始终固定走 `Codex gpt-6.3-astra`）？
+  - 将确认结果（`草图: 开启/跳过`，`QA: 开启/跳过`，`PM: 开启/跳过`，`编码执行器: Codex(gpt-6.3-astra)/Codex(gpt-6.1-sol)/OpenCode/CodeBuddy/ZCode`）显式记录并贯通后续阶段；若直接从已有文档切入编码或 PR 融合阶段且此前未确认，同样在正式开始执行前补问一次。
 - 先拿一手证据：核查源码/锁定版本依赖与线上数据；涉及现有页面先用 `ego-browser` 从 QA + PM 视角体验；命中「官方文档实查」触发条件（含外部方案、竞品、无先例第三方 API/配置或依赖升级）时，**强制使用 `ego-browser` 查阅一手官方文档与搜索最佳实践**，记录版本号、URL 与关键结论（独立调研见 [prompt-templates.md](./references/prompt-templates.md) 模板 1）。
 - 只对会实质改变方案的分歧用 `ask_question` 向用户澄清。
 
@@ -123,13 +124,15 @@ Windows 沙盒下 `.git` 通常只读，部分测试写临时目录会触发 `EP
 - 宿主机完成隔离 worktree、`git merge --no-commit` 与依赖安装。
 - 套用 [prompt-templates.md](./references/prompt-templates.md) 模板 3 编写执行提示词（若经过阶段 4 草图对齐，提示词须引用同步草图结论后的最新需求/技术规格），写明宿主机已完成项、文件白名单、禁改项、项目硬约束（如命名门禁、TDD 切片）与 `EPERM` 止损规则。
 - **按阶段 1 锁定的 `编码执行器` 启动编码**（Windows 用 `.ps1`，macOS / Linux 用 `.sh`）：
-  - `Codex`（默认）：经 [invoke-codex.ps1](./scripts/invoke-codex.ps1) / [invoke-codex.sh](./scripts/invoke-codex.sh) 以 `workspace-write` 沙盒启动（前后端解耦或多 PR 互不重叠时，按原则 8 并行启动多个 `codex exec`，文件集合严格零重叠、禁嵌套 Subagents）。
+  - `Codex (gpt-6.3-astra)`（默认）：经 [invoke-codex.ps1](./scripts/invoke-codex.ps1) / [invoke-codex.sh](./scripts/invoke-codex.sh) 以 `workspace-write` 沙盒启动（默认模型即 `gpt-6.3-astra`；前后端解耦或多 PR 互不重叠时，按原则 8 并行启动多个 `codex exec`，文件集合严格零重叠、禁嵌套 Subagents）。
+  - `Codex (gpt-6.1-sol)`（可选写码模型）：经 [invoke-codex.ps1](./scripts/invoke-codex.ps1)（`-Sandbox workspace-write -Model gpt-6.1-sol`）或 [invoke-codex.sh](./scripts/invoke-codex.sh)（`--sandbox workspace-write --model gpt-6.1-sol`）启动（推理强度与 `service_tier` 直接继承本机 `~/.codex/config.toml`；提示词与报告沿用 `scratch/codex-<topic>-exec-prompt.md` / `codex-<topic>-exec-report.md`，核验脚本摘要输出的 `model=gpt-6.1-sol`）；若中途遇模型限流/异常，宿主机核对已有改动后去掉 `-Model` 参数无缝升配切回默认 `gpt-6.3-astra` 续完剩余项。
+  - `OpenCode`（可选，与 Codex 共享 `AGENTS.md` 与 `.agents/skills/`）：按 [opencode-cli-runbook.md](./references/opencode-cli-runbook.md) 经 [invoke-opencode.ps1](./scripts/invoke-opencode.ps1) / [invoke-opencode.sh](./scripts/invoke-opencode.sh) 以 `workspace-write` 沙盒启动（提示词与报告命名为 `scratch/opencode-<topic>-exec-prompt.md` / `opencode-<topic>-exec-report.md`；走 `magpie/*` 模型前先核验 `magpie status` 正常监听，纯文件改动可加 `-NoBash` / `--no-bash`）；完成后宿主机立即核查 `git status --short` 与 `git diff --stat` 确认零越界文件；若中途额度耗尽、上游限流或网关异常，宿主机核对已有改动后无缝切回 `invoke-codex.ps1` / `invoke-codex.sh` 续完剩余项。
   - `CodeBuddy`（短期可选）：按 [codebuddy-cli-runbook.md](./references/codebuddy-cli-runbook.md) 经 [invoke-codebuddy.ps1](./scripts/invoke-codebuddy.ps1) / [invoke-codebuddy.sh](./scripts/invoke-codebuddy.sh) 以 `workspace-write` 沙盒启动（提示词与报告命名为 `scratch/codebuddy-<topic>-exec-prompt.md` / `codebuddy-<topic>-exec-report.md`）；完成后宿主机立即核查 `git status --short` 确认零越界文件；若中途额度耗尽或鉴权失效，宿主机核对已有改动后无缝切回 `invoke-codex.ps1` / `invoke-codex.sh` 续完剩余项。
   - `ZCode`（可选）：按 [zcode-cli-runbook.md](./references/zcode-cli-runbook.md) 经 [invoke-zcode.ps1](./scripts/invoke-zcode.ps1) / [invoke-zcode.sh](./scripts/invoke-zcode.sh) 以 `workspace-write` 沙盒启动（自动注入 `ZCODE_BUILTIN_PROVIDER_CONFIG_FILE` 并通过 `--attach` 投递长提示词；提示词与报告命名为 `scratch/zcode-<topic>-exec-prompt.md` / `zcode-<topic>-exec-report.md`；纯文件改动可加 `-NoBash` / `--no-bash`）；完成后宿主机立即核查 `git status --short` 与 `git diff --stat` 确认零越界文件与无意外 Git 写操作；若中途额度耗尽或登录失效，宿主机核对已有改动后无缝切回 `invoke-codex.ps1` / `invoke-codex.sh` 续完剩余项。
 
 ### 阶段 6：对抗 CR、宿主机验证与双视角验收（CR 上限 3–4 轮）
-- **Code Review**：套用模板 4 **始终使用 Codex CLI**（`invoke-codex.ps1 -Sandbox read-only` 或 `invoke-codex.sh --sandbox read-only`）审阅 `git diff <base>` 与未跟踪源码（可与宿主机测试门禁并行）；主控甄别并安排当前所选编码执行器（`Codex` / `CodeBuddy` / `ZCode`）修复 `P0/P1`（每轮先明确最小修复方案，再委派修改），循环至 `VERDICT: P0=0, P1=0` 或达轮次上限交用户拍板。
-  - **非 Codex 编码执行器自动切换 Codex**：若当前编码执行器不是 Codex CLI，且 CR 已执行至 **第 5 轮仍未正式通过**（仍有 `P0/P1 > 0`），宿主机核对 `git status --short` 与 `git diff --stat` 后，**自第 5 轮修复起自动切换编码执行器为 Codex CLI**（`invoke-codex.ps1 -Sandbox workspace-write` / `invoke-codex.sh --sandbox workspace-write`）接管后续全部编码/修复任务，并简短告知用户已完成自动切换。
+- **Code Review**：套用模板 4 **始终使用 Codex CLI（固定 `gpt-6.3-astra`）**（`invoke-codex.ps1 -Sandbox read-only` 或 `invoke-codex.sh --sandbox read-only`）审阅 `git diff <base>` 与未跟踪源码（可与宿主机测试门禁并行）；主控甄别并安排当前所选编码执行器（`Codex (gpt-6.3-astra)` / `Codex (gpt-6.1-sol)` / `OpenCode` / `CodeBuddy` / `ZCode`）修复 `P0/P1`（每轮先明确最小修复方案，再委派修改），循环至 `VERDICT: P0=0, P1=0` 或达轮次上限交用户拍板。
+  - **非 `Codex gpt-6.3-astra` 编码执行器自动升配切回主力模型**：若当前编码执行器不是默认 `Codex CLI (gpt-6.3-astra)`（包括 `Codex (gpt-6.1-sol)` / `OpenCode` / `CodeBuddy` / `ZCode`），且 CR 已执行至 **第 5 轮仍未正式通过**（仍有 `P0/P1 > 0`），宿主机核对 `git status --short` 与 `git diff --stat` 后，**自第 5 轮修复起自动升配切换编码执行器为 `Codex CLI (gpt-6.3-astra)`**（`invoke-codex.ps1 -Sandbox workspace-write` / `invoke-codex.sh --sandbox workspace-write`，不覆写模型）接管后续全部编码/修复任务，并简短告知用户已完成自动切换。
 - **宿主机门禁**：运行完整受影响测试、类型检查、架构/命名门禁与 `git diff --check`，补跑 Codex 沙盒内 `EPERM` 的用例。
 - **可选双视角迭代验收（按任务前确认的开关执行，本地优先、先 QA 后 PM）**：
   - 若用户确认**两项均跳过**，直接进入阶段 7 并显式标注「用户选择跳过」；若中途才补齐流程且此前未询问，进入本步前补问一次。
@@ -155,6 +158,8 @@ Windows 沙盒下 `.git` 通常只读，部分测试写临时目录会触发 `EP
 | [references/prompt-templates.md](./references/prompt-templates.md) | 5 类 Codex 提示词模板 + 增量复审写法 + 命名约定 | 阶段 1/3/5/6 写提示词前 |
 | [references/codex-cli-runbook.md](./references/codex-cli-runbook.md) | Codex CLI 本机配置基线、脚本用法、原始等价命令、沙盒/超时/并行与排障 | 首次调用或遇到参数/沙盒/编码问题时 |
 | [scripts/invoke-codex.ps1](./scripts/invoke-codex.ps1) / [invoke-codex.sh](./scripts/invoke-codex.sh) | Codex CLI 跨平台统一启动器（Windows `.ps1` / macOS & Linux `.sh`；无 BOM UTF-8 stdin、自动落盘 `-o` 与日志） | 每次调用 `codex exec` 时直接执行 |
+| [references/opencode-cli-runbook.md](./references/opencode-cli-runbook.md) | OpenCode CLI（可选编码执行器，与 Codex 共享 `AGENTS.md` / `.agents/skills/`）参数基线、Magpie 网关检查、权限护栏与回退 Codex 步骤 | 选择 `编码执行器: OpenCode` 时读取 |
+| [scripts/invoke-opencode.ps1](./scripts/invoke-opencode.ps1) / [invoke-opencode.sh](./scripts/invoke-opencode.sh) | OpenCode CLI 跨平台统一启动器（Windows `.ps1` / macOS & Linux `.sh`；`--standalone` + `OPENCODE_CONFIG_CONTENT` 硬拦截 Git/装包、无 BOM UTF-8 stdin、NDJSON 提取） | 编码/修复阶段路由至 OpenCode 时调用 |
 | [references/codebuddy-cli-runbook.md](./references/codebuddy-cli-runbook.md) | CodeBuddy CLI（短期可选编码执行器）参数基线、权限护栏、回退 Codex 与退场步骤 | 选择 `编码执行器: CodeBuddy` 时读取 |
 | [scripts/invoke-codebuddy.ps1](./scripts/invoke-codebuddy.ps1) / [invoke-codebuddy.sh](./scripts/invoke-codebuddy.sh) | CodeBuddy CLI 跨平台统一启动器（Windows `.ps1` / macOS & Linux `.sh`；硬禁 Git 写命令、JSON 结果提取） | 编码/修复阶段路由至 CodeBuddy 时调用 |
 | [references/zcode-cli-runbook.md](./references/zcode-cli-runbook.md) | ZCode CLI（可选编码执行器）本机内置入口基线、环境变量注入、安全护栏与回退 Codex 步骤 | 选择 `编码执行器: ZCode` 时读取 |

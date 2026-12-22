@@ -168,10 +168,12 @@ foreach ($extra in @($ExtraArgs)) {
 $argsList.Add('-')
 
 $argString = ($argsList | ForEach-Object { Format-WinArg $_ }) -join ' '
+$modelLabel = if ($Model) { $Model } else { '<config.toml>' }
 
 if ($DryRun) {
     Write-Output "DRY_RUN: true"
     Write-Output "CODEX_EXE: $codexExe"
+    Write-Output "MODEL: $modelLabel"
     Write-Output "PROMPT_FILE: $promptFull"
     Write-Output "OUT_FILE: $outFull"
     Write-Output "STDOUT_LOG: $stdoutFull"
@@ -218,7 +220,7 @@ try {
         -1
     }
 
-    Write-Output ("exit_code={0} elapsed_sec={1:N1} sandbox={2} out_bytes={3}" -f $proc.ExitCode, $sw.Elapsed.TotalSeconds, $Sandbox, $outBytes)
+    Write-Output ("exit_code={0} elapsed_sec={1:N1} sandbox={2} model={3} out_bytes={4}" -f $proc.ExitCode, $sw.Elapsed.TotalSeconds, $Sandbox, $modelLabel, $outBytes)
     Write-Output "out_file=$outFull"
     Write-Output "stdout_log=$stdoutFull"
     Write-Output "stderr_log=$stderrFull"

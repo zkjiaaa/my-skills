@@ -274,9 +274,12 @@ if [[ ${#EXTRA_ARGS[@]} -gt 0 ]]; then
 fi
 ARGS+=(-)
 
+MODEL_LABEL="${MODEL:-<config.toml>}"
+
 if [[ "$DRY_RUN" -eq 1 ]]; then
   printf 'DRY_RUN: true\n'
   printf 'CODEX_EXE: %s\n' "$CODEX_EXE"
+  printf 'MODEL: %s\n' "$MODEL_LABEL"
   printf 'WORKDIR: %s\n' "$WORK_DIR_FULL"
   printf 'PROMPT_FILE: %s\n' "$PROMPT_FULL"
   printf 'OUT_FILE: %s\n' "$OUT_FULL"
@@ -333,7 +336,7 @@ else
   OUT_BYTES="-1"
 fi
 
-printf 'exit_code=%s elapsed_sec=%s sandbox=%s out_bytes=%s\n' "$EXIT_CODE" "$ELAPSED_SEC" "$SANDBOX" "$OUT_BYTES"
+printf 'exit_code=%s elapsed_sec=%s sandbox=%s model=%s out_bytes=%s\n' "$EXIT_CODE" "$ELAPSED_SEC" "$SANDBOX" "$MODEL_LABEL" "$OUT_BYTES"
 printf 'out_file=%s\n' "$OUT_FULL"
 printf 'stdout_log=%s\n' "$STDOUT_FULL"
 printf 'stderr_log=%s\n' "$STDERR_FULL"
