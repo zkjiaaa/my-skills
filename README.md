@@ -35,6 +35,7 @@ my-skills/
 | `aliyun-renewal-procurement` | `codex` (`~/.codex/skills`) | 阿里云多账号到期续费巡查与飞书采购登记汇报 |
 | `ohttps-aliyun-ssl-renewal` | `codex` (`~/.codex/skills`) | OHTTPS SSL 证书续期与阿里云/服务器部署迁移 |
 | `mcpproxy-setup` | `gemini` + `codex` + `agents` | Windows / macOS 跨平台 MCPProxy 一键部署、托管上游 MCP 配置、开机自启与客户端接入 |
+| `interactive-demo-video` | `gemini` + `codex` | 60–80s 交互实演风 1080p 产品演示视频（动态镜头推拉、像素锁定光标点击、打字机输入、中文旁白 + 自动闪避 BGM + UI 微音效 + 可选飞书群同步） |
 
 ## 日常迭代流程
 

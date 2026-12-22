@@ -81,6 +81,15 @@
         "agents"
       ],
       "notes": "Windows / macOS 跨平台 MCPProxy 选择性部署、上游 MCP（gitee/openpencil/codegraph/cua-driver）配置、开机自启与客户端接入"
+    },
+    {
+      "name": "interactive-demo-video",
+      "path": "skills/interactive-demo-video",
+      "targets": [
+        "gemini",
+        "codex"
+      ],
+      "notes": "交互实演风 SaaS/内部功能说明短视频生成技能（60-80s 飞书/Notion 风动态镜头的 1080p MP4、中文旁白+自动闪避BGM+UI微音效+封面+可选飞书群同步）"
     }
   ]
 }
