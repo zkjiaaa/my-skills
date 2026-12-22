@@ -83,6 +83,44 @@
       "notes": "Windows / macOS 跨平台 MCPProxy 选择性部署、上游 MCP（gitee/openpencil/codegraph/cua-driver）配置、开机自启与客户端接入"
     },
     {
+      "name": "ui-design-system-sop",
+      "path": "skills/ui-design-system-sop",
+      "targets": [
+        "gemini",
+        "codex",
+        "agents"
+      ],
+      "notes": "端到端去 AI 味 UI/UX 设计系统与 Design-to-Code 落地 SOP（Midday × Twenty × Geist 基准、OpenPencil 探索与 32 项 W3C Tokens + 12 组件库、Tailwind v4 层叠隔离、严格 CSP、Codex CR、真机设计师视觉终审与 PM 全机验收）"
+    },
+    {
+      "name": "web-design-guidelines",
+      "path": "skills/web-design-guidelines",
+      "targets": [
+        "gemini",
+        "codex",
+        "agents"
+      ],
+      "notes": "Vercel 官方 Web Interface Guidelines 100+ 条 UI/UX/无障碍/表单/排版代码审查门禁（来源：vercel-labs/agent-skills）"
+    },
+    {
+      "name": "ui-review",
+      "path": "skills/ui-review",
+      "targets": [
+        "gemini",
+        "codex",
+        "agents"
+      ],
+      "notes": "对抗式只读 UI Review 审查技能（7 维静态 CSS/间距/对比度/无障碍/交互安全检查 + ego-browser 真机像素几何扫描脚本 + P0/P1/P2 分级与 PASS/NEEDS_CHANGES 裁决）"
+    },
+    {
+      "name": "collab-ui-workflow",
+      "path": "skills/collab-ui-workflow",
+      "targets": [
+        "gemini"
+      ],
+      "notes": "多模型协作页面 UI/UX 优化工作流（collab-dev-workflow 孪生技能：OpenPencil 设计流程 vs 直接 UI Review 双主路径、冻结设计契约、三门禁 Before/After 验收、多 CLI 编码与 5 轮自动切回 Codex）"
+    },
+    {
       "name": "interactive-demo-video",
       "path": "skills/interactive-demo-video",
       "targets": [
