@@ -18,7 +18,7 @@ Required:
 Optional:
   --work-dir <dir>          Working directory (default: current directory)
   --sandbox <mode>          read-only | workspace-write | danger-full-access (default: read-only)
-  --model <name>            Model override (default: gpt-6.3-astra; pass "" to inherit config.toml)
+  --model <name>            Model override (default: gpt-6.3-astra for read-only, gpt-6.1-sol for write; pass "" to inherit config.toml)
   --effort <level>          Reasoning effort override (e.g. low, medium, high, xhigh, ultra)
   --config <k=v>            Repeatable -c <key=value> override
   --add-dir <dir>           Repeatable --add-dir writable directory
@@ -77,7 +77,8 @@ PROMPT_FILE=""
 OUT_FILE=""
 WORK_DIR="$(pwd)"
 SANDBOX="read-only"
-MODEL="gpt-6.3-astra"
+MODEL=""
+MODEL_SET=0
 EFFORT=""
 CONFIGS=()
 ADD_DIRS=()
@@ -115,9 +116,9 @@ while [[ $# -gt 0 ]]; do
       SANDBOX="${1#*=}"; shift ;;
     --model)
       [[ $# -ge 2 ]] || die "--model requires a value"
-      MODEL="$2"; shift 2 ;;
+      MODEL="$2"; MODEL_SET=1; shift 2 ;;
     --model=*)
-      MODEL="${1#*=}"; shift ;;
+      MODEL="${1#*=}"; MODEL_SET=1; shift ;;
     --effort)
       [[ $# -ge 2 ]] || die "--effort requires a value"
       EFFORT="$2"; shift 2 ;;
@@ -187,6 +188,14 @@ case "$SANDBOX" in
   read-only|workspace-write|danger-full-access) ;;
   *) die "Invalid --sandbox: $SANDBOX (expected read-only, workspace-write, or danger-full-access)" ;;
 esac
+
+if [[ "$MODEL_SET" -eq 0 ]]; then
+  if [[ "$SANDBOX" == "read-only" ]]; then
+    MODEL="gpt-6.3-astra"
+  else
+    MODEL="gpt-6.1-sol"
+  fi
+fi
 
 [[ -f "$PROMPT_FILE" ]] || die "PromptFile not found: $PROMPT_FILE"
 PROMPT_FULL="$(resolve_existing_path "$PROMPT_FILE")"

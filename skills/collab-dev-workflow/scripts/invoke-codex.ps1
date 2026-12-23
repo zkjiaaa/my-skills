@@ -11,7 +11,7 @@ param(
     [ValidateSet('read-only', 'workspace-write', 'danger-full-access')]
     [string]$Sandbox = 'read-only',
 
-    [string]$Model = 'gpt-6.3-astra',
+    [string]$Model,
 
     [string]$Effort,
 
@@ -124,9 +124,17 @@ if (-not $PersistSession) { $argsList.Add('--ephemeral') }
 if (-not $RequireGitRepo) { $argsList.Add('--skip-git-repo-check') }
 if ($Json) { $argsList.Add('--json') }
 
-if ($Model) {
+$effectiveModel = if ($PSBoundParameters.ContainsKey('Model')) {
+    $Model
+} elseif ($Sandbox -eq 'read-only') {
+    'gpt-6.3-astra'
+} else {
+    'gpt-6.1-sol'
+}
+
+if ($effectiveModel) {
     $argsList.Add('-m')
-    $argsList.Add($Model)
+    $argsList.Add($effectiveModel)
 }
 if ($Effort) {
     $argsList.Add('-c')
@@ -168,7 +176,7 @@ foreach ($extra in @($ExtraArgs)) {
 $argsList.Add('-')
 
 $argString = ($argsList | ForEach-Object { Format-WinArg $_ }) -join ' '
-$modelLabel = if ($Model) { $Model } else { '<config.toml>' }
+$modelLabel = if ($effectiveModel) { $effectiveModel } else { '<config.toml>' }
 
 if ($DryRun) {
     Write-Output "DRY_RUN: true"

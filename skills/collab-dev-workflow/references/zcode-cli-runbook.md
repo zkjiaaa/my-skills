@@ -75,7 +75,7 @@ macOS / Linux（Bash / Zsh）：
 ### 2. 中途额度耗尽 / 登录失效 / 5 轮 CR 未通过自动切回 Codex
 若 ZCode 编码途中报登录过期、额度耗尽、超时，或**在阶段 6 中 CR 已执行至第 5 轮仍未正式通过**（仍有 `P0/P1 > 0`）：
 1. 宿主机在当前 worktree 运行 `git status --short` 与 `git diff --stat` 核实已完成部分；
-2. 保留已有正确改动，基于同一份 `scratch/` 提示词（或本轮 CR 修复提示词）补一行「接续当前 worktree 已有改动完成剩余未完成项」，**自动改调 `invoke-codex.ps1 -Sandbox workspace-write` / `invoke-codex.sh --sandbox workspace-write`** 接管后续全部编码与修复任务（简短告知用户已自动切换），**零返工**；
+2. 保留已有正确改动，基于同一份 `scratch/` 提示词（或本轮 CR 修复提示词）补一行「接续当前 worktree 已有改动完成剩余未完成项」，**自动改调 `invoke-codex.ps1 -Sandbox workspace-write` / `invoke-codex.sh --sandbox workspace-write`** 接管后续全部编码与修复任务（中途故障切回默认走 `gpt-6.1-sol`；若因 **第 5 轮 CR 未通过** 触发升配，则显式加 `-Model gpt-6.3-astra` / `--model gpt-6.3-astra`；简短告知用户已自动切换），**零返工**；
 3. 若需重新授权登录，用户可在终端执行：
    ```powershell
    # Windows PowerShell

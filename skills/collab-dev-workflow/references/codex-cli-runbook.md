@@ -4,7 +4,9 @@
 > - **Windows**（2026-12-14）：`codex-cli 0.177.4` · Windows PowerShell 5.1 · `C:\Users\Administrator\AppData\Local\Programs\OpenAI\Codex\bin\codex.exe`。
 > - **macOS**（2026-12-18）：`codex-cli 0.179.0` · Zsh / Bash 3.2+ · `/opt/homebrew/bin/codex`（亦兼容 `/Applications/ChatGPT.app/Contents/Resources/codex-cli/CodexCLI.app/Contents/MacOS/codex`）。
 >
-> `~/.codex/config.toml` 当前默认配置：`model = "gpt-6.3-astra"`、`service_tier = "priority"`、`plan_mode_reasoning_effort = "xhigh"`（`model_reasoning_effort` 继承本机配置）。`invoke-codex.ps1` / `invoke-codex.sh` 默认显式指定 `gpt-6.3-astra`（其余项直接继承 `config.toml`），用于调研、方案审校、对抗 CR 与默认编码；当阶段 1 编码执行器选用 **`Codex (gpt-6.1-sol)`** 时，仅在编码与修复阶段通过 `-Model gpt-6.1-sol` / `--model gpt-6.1-sol` 覆写模型（`500k` 上下文，推理强度与 `service_tier` 直接继承本机 `config.toml`），审校与 CR 仍固定 `gpt-6.3-astra`。其他特定场景按需用 `-Model` / `--model`、`-Effort` / `--effort`、`-Config` / `--config` 覆写。
+> `~/.codex/config.toml` 当前默认配置：`model = "gpt-6.3-astra"`、`service_tier = "priority"`、`plan_mode_reasoning_effort = "xhigh"`（`model_reasoning_effort` 继承本机配置）。`invoke-codex.ps1` / `invoke-codex.sh` 按沙盒角色自动选择默认模型（其余项直接继承 `config.toml`）：
+> - `read-only`（调研、方案审校、对抗 CR）：默认 **`gpt-6.3-astra`**；
+> - `workspace-write` / `danger-full-access`（编码与修复）：默认 **`gpt-6.1-sol`**（`500k` 上下文，推理强度与 `service_tier` 直接继承本机 `config.toml`）；当阶段 1 选用 `Codex (gpt-6.3-astra)` 或第 5 轮 CR 自动升配时，显式传 `-Model gpt-6.3-astra` / `--model gpt-6.3-astra` 覆写。其他特定场景按需用 `-Model` / `--model`、`-Effort` / `--effort`、`-Config` / `--config` 覆写。
 
 ## 一、首选调用方式：`scripts/invoke-codex.ps1`（Windows） / `scripts/invoke-codex.sh`（macOS & Linux）
 
@@ -36,7 +38,7 @@ macOS / Linux（Bash / Zsh）：
 
 ### 2. 编码执行（`workspace-write`）
 
-#### 默认主力模型（`gpt-6.3-astra`）
+#### 默认写码模型（`gpt-6.1-sol`，推理强度与 `service_tier` 继承本机 `config.toml`）
 
 Windows PowerShell：
 ```powershell
@@ -56,7 +58,7 @@ macOS / Linux（Bash / Zsh）：
   --sandbox workspace-write
 ```
 
-#### 可选写码模型（`gpt-6.1-sol`，推理强度与 `service_tier` 继承本机 `config.toml`）
+#### 可选高阶写码 / 5 轮 CR 自动升配模型（`gpt-6.3-astra`）
 
 Windows PowerShell：
 ```powershell
@@ -65,7 +67,7 @@ Windows PowerShell：
   -OutFile '<artifactDir>\scratch\codex-topic-exec-report.md' `
   -WorkDir 'D:\web\crosstrade-v2\.worktree\<slug>' `
   -Sandbox workspace-write `
-  -Model gpt-6.1-sol
+  -Model gpt-6.3-astra
 ```
 
 macOS / Linux（Bash / Zsh）：
@@ -75,10 +77,10 @@ macOS / Linux（Bash / Zsh）：
   --out-file '<artifactDir>/scratch/codex-topic-exec-report.md' \
   --work-dir '/path/to/repo/.worktree/<slug>' \
   --sandbox workspace-write \
-  --model gpt-6.1-sol
+  --model gpt-6.3-astra
 ```
 
-> 核验方式：脚本末尾摘要行会打印 `model=gpt-6.1-sol`（默认则为 `model=gpt-6.3-astra`）；阶段 3 方案审校与阶段 6 对抗 CR 仍保持不传 `-Model`（固定 `gpt-6.3-astra`）。若 CR 达第 5 轮未通过或中途异常，去掉 `-Model` 参数即可无缝升配回 `gpt-6.3-astra` 接管。
+> 核验方式：脚本末尾摘要行会打印 `model=gpt-6.1-sol`（`workspace-write` 默认）或 `model=gpt-6.3-astra`（`read-only` 默认 / 显式升配）；阶段 3 方案审校与阶段 6 对抗 CR 仍保持 `-Sandbox read-only` 不传 `-Model`（固定 `gpt-6.3-astra`）。若 CR 达第 5 轮未通过或中途异常，加上 `-Model gpt-6.3-astra` / `--model gpt-6.3-astra` 即可无缝升配接管。
 
 > 说明：在 PowerShell 会话中推荐直接用 `& '...invoke-codex.ps1'`（本机策略为 `RemoteSigned`），可完整保留 `@('k1=v1','k2=v2')` 数组与 TOML 引号；若在受限策略或外部 Shell 中调用，可改用 `powershell -NoProfile -ExecutionPolicy Bypass -File ...`（注意 `-File` 模式会把数组参数合并为逗号字符串，多值参数请改用 `-Command "& '...'"`）。macOS / Linux 下直接执行 `.sh` 脚本即可，多值参数通过重复传参指定（如 `--config 'agents.enabled=false' --config 'service_tier="fast"'`）。
 
@@ -86,7 +88,7 @@ macOS / Linux（Bash / Zsh）：
 
 | PowerShell (`.ps1`) | Bash / Zsh (`.sh`) | 说明 |
 |---|---|---|
-| `-Model <name>` | `--model <name>` | 覆写模型（默认 `gpt-6.3-astra`；编码可选 `gpt-6.1-sol`；传空串 `""` 可回退继承 `config.toml`） |
+| `-Model <name>` | `--model <name>` | 覆写模型（`read-only` 默认 `gpt-6.3-astra`，`workspace-write` 默认 `gpt-6.1-sol`；传空串 `""` 可回退继承 `config.toml`） |
 | `-Effort <level>` | `--effort <level>` | 覆写推理深度，如 `low` / `medium` / `high` / `xhigh` / `ultra`（映射为 `-c model_reasoning_effort="<level>"`） |
 | `-Config @('k=v', ...)` | `--config <k=v>`（可重复） | 可重复透传 `-c <key=value>` |
 | `-AddDir @('<dir>', ...)` | `--add-dir <dir>`（可重复） | 可重复透传 `--add-dir`（赋予额外目录写权限） |
