@@ -40,6 +40,7 @@ my-skills/
 | `ui-review` | `gemini` + `codex` + `agents` | 对抗式只读 UI Review 技能（类 Code Review：`PASS`/`NEEDS_CHANGES` + `P0/P1/P2` + 7 维静态检查 + 真机像素几何体检脚本） |
 | `collab-ui-workflow` | `gemini` (`~/.gemini/config/skills.json`) | 多模型协作页面 UI/UX 优化工作流（`collab-dev-workflow` 孪生技能：OpenPencil 设计 vs 直接 UI Review 双主路径、冻结契约、三门禁 Before/After 验收与多 CLI 编码） |
 | `interactive-demo-video` | `gemini` + `codex` | 60–80s 交互实演风 1080p 产品演示视频（动态镜头推拉、像素锁定光标点击、打字机输入、中文旁白 + 自动闪避 BGM + UI 微音效 + 可选飞书群同步） |
+| `gemlatch-delegation` | `codex` | 在 Windows 上通过 GemLatch、ngrok 和 Ego Lite 委派 Gemini 网页只读审查，支持隔离示例和授权单文件，自动校验回执 |
 
 ## 日常迭代流程
 
