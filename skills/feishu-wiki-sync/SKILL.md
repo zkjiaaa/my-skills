@@ -57,7 +57,7 @@ node D:/Code/my-skills/skills/feishu-wiki-sync/scripts/sync_to_feishu_xml.mjs --
 2. **表格原生美化**：
    - 表头加 `background-color="light-gray"`；
    - 按各列实际字符宽度计算合理比例 `<colgroup><col width="..."/></colgroup>`（总宽约 820–900px），防止窄列均分挤压正文列；
-   - 单元格内 `<br>` 拆分为真正的多个 `<p>` 段落，严禁替换为分号导致 `：；` / `；；` 粘连。
+   - 表头与正文单元格内 `<br>` 均拆分为真正的多个 `<p>` 段落，严禁转义为字面 `&lt;br&gt;` 或替换为分号导致粘连；两张表格之间必须保留过渡段落（`adjacentTables === 0`）。
 3. **克制使用原生富组件**：
    - 顶部导读或核心结论转 `<callout>`（每篇最多 1–2 个），去掉多余 `---` 横线；
    - ` ```mermaid ` 转为 `<whiteboard type="mermaid">`（自动生成飞书原生画板）；
@@ -84,5 +84,5 @@ node D:/Code/my-skills/skills/feishu-wiki-sync/scripts/sync_to_feishu_xml.mjs --
 ## 四、验收与本地映射留档
 
 1. **先试点 1 篇再批量**：多篇同步时，先挑 1 篇含图+表+画板的文档试点并 `docs +fetch` 验收（`warnings === []`、图片顺序正确、0 占位残留），再批量同步其余文档。
-2. **全量线上抽检**：验证所有已同步文档均满足 `fileLinks === 0`、`leftoverSlots === 0`、`uglySemicolons === 0`、`mdLinkText === 0`。
+2. **全量线上抽检**：验证所有已同步文档均满足 `fileLinks === 0`、`leftoverSlots === 0`、`escapedBrTags === 0`、`adjacentTables === 0`、`uglySemicolons === 0`、`mdLinkText === 0`。
 3. **落盘映射文件**：在本地文档目录生成/更新 `飞书同步映射.md`，记录 `space_id`、`parent_node_token` 及每篇的 `node_token`、`obj_token`、`file_token` 与直达 URL，确保后续迭代原位更新不建重。
