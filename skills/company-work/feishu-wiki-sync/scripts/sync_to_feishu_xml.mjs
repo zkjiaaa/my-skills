@@ -311,7 +311,11 @@ function createConverter(kbDir, manifest) {
 
     const colgroup = `<colgroup>${widths.map((w) => `<col width="${w}"/>`).join("")}</colgroup>`;
     const thead = `<thead><tr>${headerCells
-      .map((c) => `<th background-color="light-gray" vertical-align="middle"><p><b>${inlineToXml(c.replace(/\*\*/g, ""))}</b></p></th>`)
+      .map((c) => {
+        const parts = c.replace(/\*\*/g, "").split(/<br\s*\/?>/gi).map((p) => p.trim()).filter(Boolean);
+        if (parts.length === 0) return `<th background-color="light-gray" vertical-align="middle"><p></p></th>`;
+        return `<th background-color="light-gray" vertical-align="middle">${parts.map((p) => `<p><b>${inlineToXml(p)}</b></p>`).join("")}</th>`;
+      })
       .join("")}</tr></thead>`;
     const tbody = `<tbody>${bodyRows
       .map(
@@ -540,9 +544,11 @@ function main() {
     const rawMd = fs.readFileSync(path.join(kbDir, doc.file), "utf8");
     const { xml, images } = markdownToXml(rawMd, doc);
     const fileLinks = (xml.match(/file:\/\/\//g) || []).length;
+    const escapedBrTags = (xml.match(/&lt;br\s*\/?&gt;/gi) || []).length;
+    const adjacentTables = (xml.match(/<\/table>\s*<table>/gi) || []).length;
 
     if (args.dryRun) {
-      results.push({ file: doc.file, chars: xml.length, images: images.length, fileLinks, dryRun: true });
+      results.push({ file: doc.file, chars: xml.length, images: images.length, fileLinks, escapedBrTags, adjacentTables, dryRun: true });
       continue;
     }
 

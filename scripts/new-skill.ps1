@@ -23,6 +23,7 @@ $ErrorActionPreference = "Stop"
 if ($Name -notmatch '^[a-z0-9][a-z0-9\-_]*$') {
     throw "Invalid skill name '$Name'. Use lowercase letters, digits, '-' or '_', starting with a letter or digit."
 }
+$Targets = @($Targets | ForEach-Object { $_ -split ',' } | ForEach-Object { $_.Trim() } | Where-Object { $_ })
 
 if (-not [string]::IsNullOrWhiteSpace($Category) -and $Category -notmatch '^[a-z0-9][a-z0-9\-_]*$') {
     throw "Invalid category '$Category'. Use lowercase letters, digits, '-' or '_', starting with a letter or digit."
@@ -80,8 +81,14 @@ $updatedManifest = [PSCustomObject]@{
     skills  = @($updatedSkills)
 }
 
-$json = ($updatedManifest | ConvertTo-Json -Depth 6) + "`n"
-[System.IO.File]::WriteAllText($ManifestPath, $json, $utf8NoBom)
+$rawJson = $updatedManifest | ConvertTo-Json -Depth 6
+if (Get-Command node -ErrorAction SilentlyContinue) {
+    $pretty = $rawJson | node -e "const fs=require('fs');const d=JSON.parse(fs.readFileSync(0,'utf8'));process.stdout.write(JSON.stringify(d,null,2)+'\n');"
+    [System.IO.File]::WriteAllText($ManifestPath, $pretty, $utf8NoBom)
+} else {
+    $lfJson = ($rawJson -replace "`r`n", "`n") + "`n"
+    [System.IO.File]::WriteAllText($ManifestPath, $lfJson, $utf8NoBom)
+}
 
 Write-Output "Created skill '$Name' at $SkillDir and registered it in skills.manifest.json."
 Write-Output "Next steps:"

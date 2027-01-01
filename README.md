@@ -14,8 +14,8 @@ my-skills/
 ├── skills/                      # 所有自建 Skill 源码（按 4 个一级分类目录组织）
 │   ├── overseas-product/        # 出海与新站从 0 到 1 模块化套件（1 总控 + 5 阶段）
 │   ├── dev-ui/                  # 通用研发协作、UI 设计/审查、演示视频与产品调研（7 个）
-│   ├── company-work/            # 公司 OA、飞书、发版与阿里云/证书运维（6 个）
-│   └── tooling/                 # 本机开发环境与基建工具（如 mcpproxy-setup）
+│   ├── company-work/            # 公司 OA、飞书、文档结构、发版与阿里云/证书运维（7 个）
+│   └── tooling/                 # 本机开发环境与基建工具（mcpproxy-setup、gemlatch-delegation）
 ├── scripts/
 │   ├── sync-skills.ps1          # Windows 同步（skills.json 按分类父目录自动分组，其余端建 Junction）
 │   ├── sync-skills.sh           # macOS / Linux 同步与校验（自动拍平软链接到各端；支持 --status / --dry-run）
@@ -29,19 +29,21 @@ my-skills/
 
 | Skill | 同步目标端 | 说明 |
 | --- | --- | --- |
-| `dev-ui/collab-dev-workflow` | `gemini` (`~/.gemini/config/skills.json`) | 多模型协作研发与审校工作流（主 Agent + Codex 审校/CR + Codex/CodeBuddy/ZCode 可选编码） |
+| `dev-ui/collab-dev-workflow` | `gemini` (`~/.gemini/config/skills.json`) | 多模型协作研发与审校工作流（主 Agent + Codex 审校/CR + Codex/CodeBuddy/ZCode/Qoder 可选编码） |
 | `company-work/feishu-milestone-sync` | `gemini` (`~/.gemini/config/skills.json`) | 飞书里程碑与需求精简同步规范 |
 | `company-work/feishu-wiki-sync` | `gemini` (`~/.gemini/config/skills.json`) | 本地 Markdown 知识包原生 XML 同步至飞书知识库规范 |
 | `company-work/oa-task-create` | `gemini` (`~/.gemini/config/skills.json`) | 公司 OA 创建任务 4 段式规范 |
 | `company-work/version-update-log` | `gemini` + `codex` | 版本更新留档、飞书群通知与 MyLevis 官网更新日志 |
+| `company-work/article-structure-advisor` | `gemini` + `codex` + `agents` | 正式文章与商业/技术文档结构选型顾问：动笔前自动诊断读者与目标、弹出 8 大黄金结构选型提醒，并按数据先行与同口径红线成稿 |
 | `dev-ui/product-research-report` | `gemini` + `codex` | SaaS/B2B 单品深度产品调研规范（6 段式产品解剖、一手取证、真实界面截图与格式验收） |
 | `company-work/aliyun-renewal-procurement` | `codex` (`~/.codex/skills`) | 阿里云多账号到期续费巡查与飞书采购登记汇报 |
 | `company-work/ohttps-aliyun-ssl-renewal` | `codex` (`~/.codex/skills`) | OHTTPS SSL 证书续期与阿里云/服务器部署迁移 |
 | `tooling/mcpproxy-setup` | `gemini` + `codex` + `agents` | Windows / macOS 跨平台 MCPProxy 一键部署、托管上游 MCP 配置、开机自启与客户端接入 |
+| `tooling/gemlatch-delegation` | `codex` | 在 Windows 上通过 GemLatch、ngrok 和 Ego Lite 委派 Gemini 网页只读审查，支持隔离示例和授权单文件，自动校验回执 |
 | `dev-ui/ui-design-system-sop` | `gemini` + `codex` + `agents` | 端到端去 AI 味 UI/UX 设计系统与 Design-to-Code 落地 SOP（OpenPencil 探索 + W3C Tokens + 12 组件库 + Tailwind v4 隔离 + 设计师/PM 真机验收） |
 | `dev-ui/web-design-guidelines` | `gemini` + `codex` + `agents` | Vercel 官方 Web Interface Guidelines（100+ 条 UI/无障碍/表单/焦点/排版 `file:line` 审查门禁，来源 `vercel-labs/agent-skills`） |
 | `dev-ui/ui-review` | `gemini` + `codex` + `agents` | 对抗式只读 UI Review 技能（类 Code Review：`PASS`/`NEEDS_CHANGES` + `P0/P1/P2` + 7 维静态检查 + 真机像素几何体检脚本） |
-| `dev-ui/collab-ui-workflow` | `gemini` (`~/.gemini/config/skills.json`) | 多模型协作页面 UI/UX 优化工作流（`collab-dev-workflow` 孪生技能：OpenPencil 设计 vs 直接 UI Review 双主路径、冻结契约、三门禁 Before/After 验收与多 CLI 编码） |
+| `dev-ui/collab-ui-workflow` | `gemini` (`~/.gemini/config/skills.json`) | 多模型协作页面 UI/UX 优化工作流（`collab-dev-workflow` 孪生技能：OpenPencil 设计流程 vs 直接 UI Review 双主路径、冻结契约、三门禁 Before/After 验收与多 CLI 编码） |
 | `dev-ui/interactive-demo-video` | `gemini` + `codex` | 60–80s 交互实演风 1080p 产品演示视频（动态镜头推拉、像素锁定光标点击、打字机输入、中文旁白 + 自动闪避 BGM + UI 微音效 + 可选飞书群同步） |
 | `overseas-product/product-0to1` | `gemini` + `codex` + `agents` | 产品从 0 到 1 总控编排（动态裁剪阶段、可选品牌 Profile 注入、管控 4 个人工拍板点） |
 | `overseas-product/product-discovery-prd` | `gemini` + `codex` + `agents` | Stage 1 立项与商业切分（四项 Go/No-Go 验证、竞品痛点拆解、文化场景简报、透明定价公式与 `PRD.md`） |
@@ -54,7 +56,7 @@ my-skills/
 
 ### 1. 修改已有 Skill
 
-直接在 `skills/<skill-name>/` 下编辑文件即可；由于 Antigravity 通过 `skills.json` 直连仓库、Codex 等端使用 Junction 软链接指向仓库目录，修改会立即生效。改完后建议执行校验并提交：
+直接在 `skills/<category>/<skill-name>/` 下编辑文件即可；由于 Antigravity 通过 `skills.json`（Windows）或软链接（macOS）直连仓库、Codex 等端使用软链接指向仓库目录，修改会立即生效。改完后建议执行校验并提交：
 
 ```powershell
 .\scripts\validate-skills.ps1
@@ -66,8 +68,8 @@ git commit -m "feat(collab-dev-workflow): ..."
 ### 2. 新增 Skill
 
 ```powershell
-# 创建新 Skill 骨架，并登记到 skills.manifest.json
-.\scripts\new-skill.ps1 -Name "my-new-skill" -Targets @("gemini") -Notes "技能说明"
+# 创建新 Skill 骨架（支持 -Category 指定一级分类目录），并登记到 skills.manifest.json
+.\scripts\new-skill.ps1 -Name "my-new-skill" -Category "overseas-product" -Targets @("gemini") -Notes "技能说明"
 
 # 同步到各目标端（更新 ~/.gemini/config/skills.json 并维护其余端的 Junction）
 .\scripts\sync-skills.ps1

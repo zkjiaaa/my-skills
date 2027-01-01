@@ -130,6 +130,24 @@
       "notes": "交互实演风 SaaS/内部功能说明短视频生成技能（60-80s 飞书/Notion 风动态镜头的 1080p MP4、中文旁白+自动闪避BGM+UI微音效+封面+可选飞书群同步）"
     },
     {
+      "name": "gemlatch-delegation",
+      "path": "skills/tooling/gemlatch-delegation",
+      "targets": [
+        "codex"
+      ],
+      "notes": "使用 GemLatch、ngrok 和 Ego Lite 向 Gemini 网页委派隔离示例或授权单文件的只读审查，并校验本地回执"
+    },
+    {
+      "name": "article-structure-advisor",
+      "path": "skills/company-work/article-structure-advisor",
+      "targets": [
+        "gemini",
+        "codex",
+        "agents"
+      ],
+      "notes": "正式文章与商业/技术文档结构选型顾问：动笔前自动诊断读者与目标、弹出 8 大黄金结构选型提醒（倒金字塔/剥洋葱/SCQA/多方案PK/漏斗诊断/第一性原理/阶梯路线图/事前验尸），并按数据先行与同口径红线成稿"
+    },
+    {
       "name": "product-0to1",
       "path": "skills/overseas-product/product-0to1",
       "targets": [

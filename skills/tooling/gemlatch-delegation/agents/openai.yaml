@@ -1,0 +1,4 @@
+interface:
+  display_name: "GemLatch 网页委派"
+  short_description: "通过 Gemini 网页完成隔离代码审查并校验 GemLatch 回执"
+  default_prompt: "使用 $gemlatch-delegation 运行一次隔离示例，验证 Gemini 网页自动审查和本地回执。"
