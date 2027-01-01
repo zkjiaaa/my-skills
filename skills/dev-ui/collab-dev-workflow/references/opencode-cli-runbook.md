@@ -11,14 +11,14 @@
 脚本契约与 `invoke-codex.ps1` / `invoke-codex.sh` 对齐：将无 BOM UTF-8 提示词从 `stdin` 喂入 `opencode --standalone run --format json --auto --archived --agent build`（避免非 TTY 下阻塞读取 `stdin`，并防止污染用户日常会话列表），原始 NDJSON 流落盘 `.stdout.log`，提取最终 assistant 回复文本落盘输出文件。
 
 脚本路径：
-- Windows：`D:\Code\my-skills\skills\collab-dev-workflow\scripts\invoke-opencode.ps1`
+- Windows：`D:\Code\my-skills\skills\dev-ui\collab-dev-workflow\scripts\invoke-opencode.ps1`
 - macOS / Linux：`~/.gemini/config/skills/collab-dev-workflow/scripts/invoke-opencode.sh`
 
 ### 编码与修复执行（默认 `workspace-write`）
 
 Windows PowerShell：
 ```powershell
-& 'D:\Code\my-skills\skills\collab-dev-workflow\scripts\invoke-opencode.ps1' `
+& 'D:\Code\my-skills\skills\dev-ui\collab-dev-workflow\scripts\invoke-opencode.ps1' `
   -PromptFile '<artifactDir>\scratch\opencode-<topic>-exec-prompt.md' `
   -OutFile '<artifactDir>\scratch\opencode-<topic>-exec-report.md' `
   -WorkDir 'D:\web\twzg-admin\.worktrees\<slug>'

@@ -101,13 +101,23 @@ $manifest = $manifestJson | ConvertFrom-Json
 $timestamp = Get-Date -Format "yyyyMMdd-HHmmss"
 $summary = New-Object System.Collections.Generic.List[object]
 
-# Collect all manifest skills that target gemini (always full set for skills.json include_only)
-$allGeminiSkills = New-Object System.Collections.Generic.List[string]
+# Collect all manifest skills that target gemini, grouped by parent directory
+# so Windows ~/.gemini/config/skills.json obeys Antigravity's one-level entry scan
+$geminiByParent = @{}
+$geminiManagedRoots = New-Object System.Collections.Generic.HashSet[string]([System.StringComparer]::OrdinalIgnoreCase)
 foreach ($entry in $manifest.skills) {
     if ($entry.targets -contains "gemini") {
-        $allGeminiSkills.Add([string]$entry.name)
+        $entrySrcRel = $entry.path -replace "/", "\"
+        $entrySrcPath = Normalize-Path (Join-Path $RepoRoot $entrySrcRel)
+        $parentForward = ((Split-Path -Path $entrySrcPath -Parent) -replace "\\", "/").TrimEnd("/")
+        if (-not $geminiByParent.ContainsKey($parentForward)) {
+            $geminiByParent[$parentForward] = New-Object System.Collections.Generic.List[string]
+        }
+        $geminiByParent[$parentForward].Add([string]$entry.name)
+        [void]$geminiManagedRoots.Add((Normalize-ForwardPath $parentForward))
     }
 }
+[void]$geminiManagedRoots.Add((Normalize-ForwardPath $RepoSkillsRootForward))
 
 $geminiNeedsSync = $false
 
@@ -257,12 +267,10 @@ if ($geminiTargetProp -and ($geminiNeedsSync -or (-not $Skill))) {
     $geminiSkillsDir = Normalize-Path (Expand-UserPath $geminiTargetProp.Value)
     $geminiConfigDir = Split-Path -Path $geminiSkillsDir -Parent
     $skillsJsonPath = Join-Path $geminiConfigDir "skills.json"
-    $expectedIncludeOnly = @($allGeminiSkills | Sort-Object -Unique)
 
     $existingObj = $null
-    $existingEntries = New-Object System.Collections.Generic.List[object]
-    $matchedEntry = $null
     $otherEntries = New-Object System.Collections.Generic.List[object]
+    $existingManaged = @{}
 
     if (Test-Path -LiteralPath $skillsJsonPath) {
         $existingText = [System.IO.File]::ReadAllText($skillsJsonPath, [System.Text.Encoding]::UTF8)
@@ -271,10 +279,10 @@ if ($geminiTargetProp -and ($geminiNeedsSync -or (-not $Skill))) {
             $rawEntries = Get-PropertyValue -Object $existingObj -PropertyName "entries"
             if ($rawEntries) {
                 foreach ($e in @($rawEntries)) {
-                    $existingEntries.Add($e)
                     $ePath = Get-PropertyValue -Object $e -PropertyName "path"
-                    if ((Normalize-ForwardPath $ePath) -ieq (Normalize-ForwardPath $RepoSkillsRootForward)) {
-                        $matchedEntry = $e
+                    $normEPath = Normalize-ForwardPath $ePath
+                    if ($geminiManagedRoots.Contains($normEPath) -or $normEPath.StartsWith((Normalize-ForwardPath $RepoSkillsRootForward) + "/", [System.StringComparison]::OrdinalIgnoreCase)) {
+                        $existingManaged[$normEPath] = $e
                     } else {
                         $otherEntries.Add($e)
                     }
@@ -283,14 +291,24 @@ if ($geminiTargetProp -and ($geminiNeedsSync -or (-not $Skill))) {
         }
     }
 
-    $inSync = $false
-    if ($expectedIncludeOnly.Count -eq 0) {
-        $inSync = ($null -eq $matchedEntry)
-    } elseif ($null -ne $matchedEntry) {
-        $curPath = [string](Get-PropertyValue -Object $matchedEntry -PropertyName "path")
-        $curInclude = @(Get-PropertyValue -Object $matchedEntry -PropertyName "include_only" | Where-Object { $_ } | Sort-Object -Unique)
-        $sameInclude = ($curInclude.Count -eq $expectedIncludeOnly.Count) -and ((($curInclude -join "`n") -ceq ($expectedIncludeOnly -join "`n")))
-        $inSync = ($curPath -ceq $RepoSkillsRootForward) -and $sameInclude
+    $expectedParents = @($geminiByParent.Keys | Sort-Object)
+    $inSync = ($expectedParents.Count -eq $existingManaged.Count)
+    $detailParts = New-Object System.Collections.Generic.List[string]
+    foreach ($pf in $expectedParents) {
+        $expectedInc = @($geminiByParent[$pf] | Sort-Object -Unique)
+        $detailParts.Add("$pf [$($expectedInc -join ', ')]")
+        $normPf = Normalize-ForwardPath $pf
+        if (-not $existingManaged.ContainsKey($normPf)) {
+            $inSync = $false
+            continue
+        }
+        $me = $existingManaged[$normPf]
+        $curPath = [string](Get-PropertyValue -Object $me -PropertyName "path")
+        $curInclude = @(Get-PropertyValue -Object $me -PropertyName "include_only" | Where-Object { $_ } | Sort-Object -Unique)
+        $sameInclude = ($curInclude.Count -eq $expectedInc.Count) -and ((($curInclude -join "`n") -ceq ($expectedInc -join "`n")))
+        if (($curPath -cne $pf) -or (-not $sameInclude)) {
+            $inSync = $false
+        }
     }
 
     if ($inSync) {
@@ -299,11 +317,11 @@ if ($geminiTargetProp -and ($geminiNeedsSync -or (-not $Skill))) {
             Target = "gemini"
             State  = "SYNCED"
             Action = "NoOp"
-            Detail = "$skillsJsonPath -> $($expectedIncludeOnly -join ', ')"
+            Detail = "$skillsJsonPath -> $($detailParts -join ' | ')"
         })
     } else {
-        $cfgState = if ($null -eq $matchedEntry) { "MISSING_ENTRY" } else { "OUT_OF_SYNC" }
-        $cfgDetail = "$skillsJsonPath -> $RepoSkillsRootForward [$($expectedIncludeOnly -join ', ')]"
+        $cfgState = if ($existingManaged.Count -eq 0) { "MISSING_ENTRY" } else { "OUT_OF_SYNC" }
+        $cfgDetail = "$skillsJsonPath -> $($detailParts -join ' | ')"
         if ($Status) {
             $cfgAction = "CheckOnly"
         } elseif ($DryRun) {
@@ -316,11 +334,14 @@ if ($geminiTargetProp -and ($geminiNeedsSync -or (-not $Skill))) {
             foreach ($oe in $otherEntries) {
                 [void]$newEntries.Add($oe)
             }
-            if ($expectedIncludeOnly.Count -gt 0) {
-                [void]$newEntries.Add([PSCustomObject]@{
-                    path         = $RepoSkillsRootForward
-                    include_only = @($expectedIncludeOnly)
-                })
+            foreach ($pf in $expectedParents) {
+                $expectedInc = @($geminiByParent[$pf] | Sort-Object -Unique)
+                if ($expectedInc.Count -gt 0) {
+                    [void]$newEntries.Add([PSCustomObject]@{
+                        path         = $pf
+                        include_only = @($expectedInc)
+                    })
+                }
             }
 
             $existingInherits = Get-PropertyValue -Object $existingObj -PropertyName "inherits"

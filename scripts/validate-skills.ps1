@@ -23,6 +23,8 @@ $manifestText = [System.IO.File]::ReadAllText($ManifestPath, [System.Text.Encodi
 $manifest = $manifestText | ConvertFrom-Json
 
 $registeredNames = @{}
+$registeredPaths = @{}
+$categoryDirs = @{}
 
 foreach ($entry in $manifest.skills) {
     $name = $entry.name
@@ -36,6 +38,13 @@ foreach ($entry in $manifest.skills) {
     $registeredNames[$name] = $true
 
     $skillDir = Join-Path $RepoRoot ($entry.path -replace "/", "\")
+    $resolvedSkillDir = [System.IO.Path]::GetFullPath($skillDir).TrimEnd("\")
+    $registeredPaths[$resolvedSkillDir] = $true
+    $parentDir = [System.IO.Path]::GetFullPath((Split-Path -Path $resolvedSkillDir -Parent)).TrimEnd("\")
+    $resolvedSkillsRoot = [System.IO.Path]::GetFullPath($SkillsRoot).TrimEnd("\")
+    if ($parentDir -ine $resolvedSkillsRoot) {
+        $categoryDirs[$parentDir] = $true
+    }
     if (-not (Test-Path -LiteralPath $skillDir -PathType Container)) {
         $errors.Add("[$name] Directory not found: $skillDir")
         continue
@@ -81,7 +90,15 @@ foreach ($entry in $manifest.skills) {
 
 if (Test-Path -LiteralPath $SkillsRoot -PathType Container) {
     Get-ChildItem -LiteralPath $SkillsRoot -Directory | ForEach-Object {
-        if (-not $registeredNames.ContainsKey($_.Name)) {
+        $dirFull = [System.IO.Path]::GetFullPath($_.FullName).TrimEnd("\")
+        if ($categoryDirs.ContainsKey($dirFull)) {
+            Get-ChildItem -LiteralPath $_.FullName -Directory | ForEach-Object {
+                $subFull = [System.IO.Path]::GetFullPath($_.FullName).TrimEnd("\")
+                if (-not $registeredPaths.ContainsKey($subFull)) {
+                    $warnings.Add("Unregistered directory under $(Split-Path $dirFull -Leaf)/: '$($_.Name)' (not listed in skills.manifest.json).")
+                }
+            }
+        } elseif (-not $registeredPaths.ContainsKey($dirFull)) {
             $warnings.Add("Unregistered directory under skills/: '$($_.Name)' (not listed in skills.manifest.json).")
         }
     }

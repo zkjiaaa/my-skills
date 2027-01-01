@@ -12,14 +12,14 @@
 3. **无 BOM UTF-8 附件投递**：通过 `--attach <PromptFile>` 传递长提示词（彻底规避命令行长度与中文引号转义限制），配合 `--json --no-color` 将原始 JSON 落盘 `.stdout.log`，提取 `.response` 文本落盘输出文件。
 
 脚本路径：
-- Windows：`D:\Code\my-skills\skills\collab-dev-workflow\scripts\invoke-zcode.ps1`
+- Windows：`D:\Code\my-skills\skills\dev-ui\collab-dev-workflow\scripts\invoke-zcode.ps1`
 - macOS / Linux：`~/.gemini/config/skills/collab-dev-workflow/scripts/invoke-zcode.sh`
 
 ### 编码与修复执行（默认 `workspace-write`，映射 `--mode yolo`）
 
 Windows PowerShell：
 ```powershell
-& 'D:\Code\my-skills\skills\collab-dev-workflow\scripts\invoke-zcode.ps1' `
+& 'D:\Code\my-skills\skills\dev-ui\collab-dev-workflow\scripts\invoke-zcode.ps1' `
   -PromptFile '<artifactDir>\scratch\zcode-<topic>-exec-prompt.md' `
   -OutFile '<artifactDir>\scratch\zcode-<topic>-exec-report.md' `
   -WorkDir 'D:\web\twzg-admin\.worktrees\<slug>'

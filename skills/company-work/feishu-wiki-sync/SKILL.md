@@ -40,13 +40,13 @@ description: >-
 
 ```powershell
 # 预览转换与检查 0 残留本地链接（不写入飞书）
-node D:/Code/my-skills/skills/feishu-wiki-sync/scripts/sync_to_feishu_xml.mjs --dir "<本地目录>" --manifest "<manifest.json>" --dry-run
+node D:/Code/my-skills/skills/company-work/feishu-wiki-sync/scripts/sync_to_feishu_xml.mjs --dir "<本地目录>" --manifest "<manifest.json>" --dry-run
 
 # 仅先试点同步单篇文档
-node D:/Code/my-skills/skills/feishu-wiki-sync/scripts/sync_to_feishu_xml.mjs --dir "<本地目录>" --manifest "<manifest.json>" --only "<文件名.md>"
+node D:/Code/my-skills/skills/company-work/feishu-wiki-sync/scripts/sync_to_feishu_xml.mjs --dir "<本地目录>" --manifest "<manifest.json>" --only "<文件名.md>"
 
 # 批量全量同步
-node D:/Code/my-skills/skills/feishu-wiki-sync/scripts/sync_to_feishu_xml.mjs --dir "<本地目录>" --manifest "<manifest.json>"
+node D:/Code/my-skills/skills/company-work/feishu-wiki-sync/scripts/sync_to_feishu_xml.mjs --dir "<本地目录>" --manifest "<manifest.json>"
 ```
 
 核心排版规则（脚本已内置）：

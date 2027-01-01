@@ -9,14 +9,14 @@
 脚本契约与 `invoke-codex.ps1` / `invoke-codex.sh` 对齐：将无 BOM UTF-8 提示词从 `stdin` 喂入 `codebuddy -p --output-format json --no-session-persistence --strict-mcp-config`，原始 JSON 流落盘 `.stdout.log`，提取最终 `result` 文本落盘输出文件（Windows 下直接调用 `node.exe` + JS 入口以规避 `cmd.exe` 引号转义问题）。
 
 脚本路径：
-- Windows：`D:\Code\my-skills\skills\collab-dev-workflow\scripts\invoke-codebuddy.ps1`
+- Windows：`D:\Code\my-skills\skills\dev-ui\collab-dev-workflow\scripts\invoke-codebuddy.ps1`
 - macOS / Linux：`~/.gemini/config/skills/collab-dev-workflow/scripts/invoke-codebuddy.sh`
 
 ### 编码与修复执行（默认 `workspace-write`）
 
 Windows PowerShell：
 ```powershell
-& 'D:\Code\my-skills\skills\collab-dev-workflow\scripts\invoke-codebuddy.ps1' `
+& 'D:\Code\my-skills\skills\dev-ui\collab-dev-workflow\scripts\invoke-codebuddy.ps1' `
   -PromptFile '<artifactDir>\scratch\codebuddy-<topic>-exec-prompt.md' `
   -OutFile '<artifactDir>\scratch\codebuddy-<topic>-exec-report.md' `
   -WorkDir 'D:\web\twzg-admin\.worktrees\<slug>'

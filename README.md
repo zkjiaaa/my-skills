@@ -11,13 +11,16 @@
 ```text
 my-skills/
 ├── skills.manifest.json         # Skill 清单与各端目标目录映射
-├── skills/                      # 所有自建 Skill 源码
-│   ├── collab-dev-workflow/
-│   └── mcpproxy-setup/          # Windows / macOS MCPProxy 一键部署技能（含 assets/ 与 scripts/）
+├── skills/                      # 所有自建 Skill 源码（按 4 个一级分类目录组织）
+│   ├── overseas-product/        # 出海与新站从 0 到 1 模块化套件（1 总控 + 5 阶段）
+│   ├── dev-ui/                  # 通用研发协作、UI 设计/审查、演示视频与产品调研（7 个）
+│   ├── company-work/            # 公司 OA、飞书、发版与阿里云/证书运维（6 个）
+│   └── tooling/                 # 本机开发环境与基建工具（如 mcpproxy-setup）
 ├── scripts/
-│   ├── sync-skills.ps1          # 按 manifest 同步（gemini 写 skills.json，其余端建 Junction；支持 -Status / -DryRun）
-│   ├── validate-skills.ps1      # 校验 manifest 与每个 Skill 的 SKILL.md frontmatter
-│   └── new-skill.ps1            # 新建 Skill 脚手架并自动登记到 manifest
+│   ├── sync-skills.ps1          # Windows 同步（skills.json 按分类父目录自动分组，其余端建 Junction）
+│   ├── sync-skills.sh           # macOS / Linux 同步与校验（自动拍平软链接到各端；支持 --status / --dry-run）
+│   ├── validate-skills.ps1      # 校验 manifest 与每个 Skill 的 SKILL.md frontmatter（识别一级分类目录）
+│   └── new-skill.ps1            # 新建 Skill 脚手架（支持 -Category）并自动登记到 manifest
 └── templates/
     └── skill-template/          # 新建 Skill 模板
 ```
@@ -26,20 +29,26 @@ my-skills/
 
 | Skill | 同步目标端 | 说明 |
 | --- | --- | --- |
-| `collab-dev-workflow` | `gemini` (`~/.gemini/config/skills.json`) | 多模型协作研发与审校工作流（主 Agent + Codex 审校/CR + Codex/CodeBuddy/ZCode 可选编码） |
-| `feishu-milestone-sync` | `gemini` (`~/.gemini/config/skills.json`) | 飞书里程碑与需求精简同步规范 |
-| `feishu-wiki-sync` | `gemini` (`~/.gemini/config/skills.json`) | 本地 Markdown 知识包原生 XML 同步至飞书知识库规范 |
-| `oa-task-create` | `gemini` (`~/.gemini/config/skills.json`) | 公司 OA 创建任务 4 段式规范 |
-| `version-update-log` | `gemini` + `codex` | 版本更新留档、飞书群通知与 MyLevis 官网更新日志 |
-| `product-research-report` | `gemini` + `codex` | SaaS/B2B 单品深度产品调研规范（6 段式产品解剖、一手取证、真实界面截图与格式验收） |
-| `aliyun-renewal-procurement` | `codex` (`~/.codex/skills`) | 阿里云多账号到期续费巡查与飞书采购登记汇报 |
-| `ohttps-aliyun-ssl-renewal` | `codex` (`~/.codex/skills`) | OHTTPS SSL 证书续期与阿里云/服务器部署迁移 |
-| `mcpproxy-setup` | `gemini` + `codex` + `agents` | Windows / macOS 跨平台 MCPProxy 一键部署、托管上游 MCP 配置、开机自启与客户端接入 |
-| `ui-design-system-sop` | `gemini` + `codex` + `agents` | 端到端去 AI 味 UI/UX 设计系统与 Design-to-Code 落地 SOP（OpenPencil 探索 + W3C Tokens + 12 组件库 + Tailwind v4 隔离 + 设计师/PM 真机验收） |
-| `web-design-guidelines` | `gemini` + `codex` + `agents` | Vercel 官方 Web Interface Guidelines（100+ 条 UI/无障碍/表单/焦点/排版 `file:line` 审查门禁，来源 `vercel-labs/agent-skills`） |
-| `ui-review` | `gemini` + `codex` + `agents` | 对抗式只读 UI Review 技能（类 Code Review：`PASS`/`NEEDS_CHANGES` + `P0/P1/P2` + 7 维静态检查 + 真机像素几何体检脚本） |
-| `collab-ui-workflow` | `gemini` (`~/.gemini/config/skills.json`) | 多模型协作页面 UI/UX 优化工作流（`collab-dev-workflow` 孪生技能：OpenPencil 设计 vs 直接 UI Review 双主路径、冻结契约、三门禁 Before/After 验收与多 CLI 编码） |
-| `interactive-demo-video` | `gemini` + `codex` | 60–80s 交互实演风 1080p 产品演示视频（动态镜头推拉、像素锁定光标点击、打字机输入、中文旁白 + 自动闪避 BGM + UI 微音效 + 可选飞书群同步） |
+| `dev-ui/collab-dev-workflow` | `gemini` (`~/.gemini/config/skills.json`) | 多模型协作研发与审校工作流（主 Agent + Codex 审校/CR + Codex/CodeBuddy/ZCode 可选编码） |
+| `company-work/feishu-milestone-sync` | `gemini` (`~/.gemini/config/skills.json`) | 飞书里程碑与需求精简同步规范 |
+| `company-work/feishu-wiki-sync` | `gemini` (`~/.gemini/config/skills.json`) | 本地 Markdown 知识包原生 XML 同步至飞书知识库规范 |
+| `company-work/oa-task-create` | `gemini` (`~/.gemini/config/skills.json`) | 公司 OA 创建任务 4 段式规范 |
+| `company-work/version-update-log` | `gemini` + `codex` | 版本更新留档、飞书群通知与 MyLevis 官网更新日志 |
+| `dev-ui/product-research-report` | `gemini` + `codex` | SaaS/B2B 单品深度产品调研规范（6 段式产品解剖、一手取证、真实界面截图与格式验收） |
+| `company-work/aliyun-renewal-procurement` | `codex` (`~/.codex/skills`) | 阿里云多账号到期续费巡查与飞书采购登记汇报 |
+| `company-work/ohttps-aliyun-ssl-renewal` | `codex` (`~/.codex/skills`) | OHTTPS SSL 证书续期与阿里云/服务器部署迁移 |
+| `tooling/mcpproxy-setup` | `gemini` + `codex` + `agents` | Windows / macOS 跨平台 MCPProxy 一键部署、托管上游 MCP 配置、开机自启与客户端接入 |
+| `dev-ui/ui-design-system-sop` | `gemini` + `codex` + `agents` | 端到端去 AI 味 UI/UX 设计系统与 Design-to-Code 落地 SOP（OpenPencil 探索 + W3C Tokens + 12 组件库 + Tailwind v4 隔离 + 设计师/PM 真机验收） |
+| `dev-ui/web-design-guidelines` | `gemini` + `codex` + `agents` | Vercel 官方 Web Interface Guidelines（100+ 条 UI/无障碍/表单/焦点/排版 `file:line` 审查门禁，来源 `vercel-labs/agent-skills`） |
+| `dev-ui/ui-review` | `gemini` + `codex` + `agents` | 对抗式只读 UI Review 技能（类 Code Review：`PASS`/`NEEDS_CHANGES` + `P0/P1/P2` + 7 维静态检查 + 真机像素几何体检脚本） |
+| `dev-ui/collab-ui-workflow` | `gemini` (`~/.gemini/config/skills.json`) | 多模型协作页面 UI/UX 优化工作流（`collab-dev-workflow` 孪生技能：OpenPencil 设计 vs 直接 UI Review 双主路径、冻结契约、三门禁 Before/After 验收与多 CLI 编码） |
+| `dev-ui/interactive-demo-video` | `gemini` + `codex` | 60–80s 交互实演风 1080p 产品演示视频（动态镜头推拉、像素锁定光标点击、打字机输入、中文旁白 + 自动闪避 BGM + UI 微音效 + 可选飞书群同步） |
+| `overseas-product/product-0to1` | `gemini` + `codex` + `agents` | 产品从 0 到 1 总控编排（动态裁剪阶段、可选品牌 Profile 注入、管控 4 个人工拍板点） |
+| `overseas-product/product-discovery-prd` | `gemini` + `codex` + `agents` | Stage 1 立项与商业切分（四项 Go/No-Go 验证、竞品痛点拆解、文化场景简报、透明定价公式与 `PRD.md`） |
+| `overseas-product/product-deploy-seo` | `gemini` + `codex` + `agents` | Stage 3 部署与技术 SEO（预览 `noindex` 隔离、本地构建公开环境变量守卫、七项技术 SEO 门禁） |
+| `overseas-product/product-payment-mor` | `gemini` + `codex` + `agents` | Stage 4 全球支付与权益（合规四件套、主商店复用决策树、DB+Webhook / 无库激活码双模式、Creem + 支付宝参考手册） |
+| `overseas-product/product-analytics-indexing` | `gemini` + `codex` + `agents` | Stage 5 三层埋点与搜索收录（生产域名脚本守卫、4 步漏斗与隐私脱敏、GSC / Bing / IndexNow 主动推送） |
+| `overseas-product/product-growth-iteration` | `gemini` + `codex` + `agents` | Stage 6 `$0` 冷启动与迭代止损（品类路由、双周搜索词与录屏复盘、45–60 天转向或归档止损铁律） |
 
 ## 日常迭代流程
 
@@ -67,26 +76,29 @@ git commit -m "feat(collab-dev-workflow): ..."
 ### 3. 同步与检查映射状态
 
 ```powershell
-# 查看当前映射状态（只读，不做修改）
+# Windows: 查看当前映射状态 / 演练 / 执行同步
 .\scripts\sync-skills.ps1 -Status
-
-# 演练同步操作（只打印计划，不做修改）
 .\scripts\sync-skills.ps1 -DryRun
-
-# 执行同步（若目标处已有非链接实体目录，会先备份到 ~/.skill-backups 再替换）
 .\scripts\sync-skills.ps1
+```
+
+```bash
+# macOS / Linux: 校验并拍平同步软链接（支持一级分类目录）
+./scripts/sync-skills.sh --status
+./scripts/sync-skills.sh --dry-run
+./scripts/sync-skills.sh
 ```
 
 ## 新机部署 MCPProxy 与上游 MCP（`mcpproxy-setup` 技能）
 
-已将跨平台 MCPProxy 安装与配置能力封装为自包含技能 `skills/mcpproxy-setup/`（已登记同步至 `gemini` / `codex` / `agents`）：
+已将跨平台 MCPProxy 安装与配置能力封装为自包含技能 `skills/tooling/mcpproxy-setup/`（已登记同步至 `gemini` / `codex` / `agents`）：
 
 - **在客户端内直接对话使用（推荐）**：同步技能后，在 Antigravity / Codex / Claude Code 中直接说“帮我初始化 MCPProxy 和我的 MCP”或“检查一下 MCPProxy 状态”，Agent 会先只读体检，**列出完整可选清单（本体、各上游 MCP、开机自启、各客户端）等你勾选后**，再严格按你的选择执行安装与验收。
 - **裸机命令行直接执行**（同样支持交互式编号多选或显式传参选择性安装）：
-  - Windows：`.\skills\mcpproxy-setup\scripts\install-mcpproxy.ps1`（支持 `-Status` / `-DryRun` / `-Servers gitee,codegraph` / `-Clients antigravity,codex` / `-NonInteractive`）
-  - macOS：`./skills/mcpproxy-setup/scripts/install-mcpproxy.sh`（支持 `--status` / `--dry-run` / `--servers gitee,codegraph` / `--clients antigravity,codex` / `--install-method tar|brew|cask`）
+  - Windows：`.\skills\tooling\mcpproxy-setup\scripts\install-mcpproxy.ps1`（支持 `-Status` / `-DryRun` / `-Servers gitee,codegraph` / `-Clients antigravity,codex` / `-NonInteractive`）
+  - macOS：`./skills/tooling/mcpproxy-setup/scripts/install-mcpproxy.sh`（支持 `--status` / `--dry-run` / `--servers gitee,codegraph` / `--clients antigravity,codex` / `--install-method tar|brew|cask`）
 
-### 托管的上游 MCP（`skills/mcpproxy-setup/assets/servers.manifest.json`）
+### 托管的上游 MCP（`skills/tooling/mcpproxy-setup/assets/servers.manifest.json`）
 
 | 名称 | 协议 | 支持平台 | 说明 | 凭据 / 依赖 |
 | --- | --- | --- | --- | --- |
@@ -95,7 +107,7 @@ git commit -m "feat(collab-dev-workflow): ..."
 | `codegraph` | `stdio` | Windows / macOS | 本地代码图谱索引 | Node.js + 自动 `npm i -g @colbymchenry/codegraph` |
 | `cua-driver` | `stdio` | Windows / macOS | 跨平台后台桌面自动化 MCP（`trycua/cua`） | 自动调用官方脚本静默安装独立 Rust 二进制并关闭遥测（macOS 需授辅助功能/录屏权限） |
 
-> 注：公司内部 `twzg-oa-tasks` 等私有 MCP 不纳入仓库托管清单；若本机原配置里已有这些服务器，脚本会原样保留不会覆盖删除。本地凭据可存放在 `~/.mcpproxy/mcp-secrets.local.json`（参考 `skills/mcpproxy-setup/assets/mcp-secrets.example.json`），严禁提交进 Git。
+> 注：公司内部 `twzg-oa-tasks` 等私有 MCP 不纳入仓库托管清单；若本机原配置里已有这些服务器，脚本会原样保留不会覆盖删除。本地凭据可存放在 `~/.mcpproxy/mcp-secrets.local.json`（参考 `skills/tooling/mcpproxy-setup/assets/mcp-secrets.example.json`），严禁提交进 Git。
 
 ## 绑定远程仓库（按需执行）
 

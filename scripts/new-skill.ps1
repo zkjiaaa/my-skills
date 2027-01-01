@@ -12,6 +12,8 @@ param(
 
     [string[]]$Targets = @("gemini"),
 
+    [string]$Category = "",
+
     [string]$Notes = ""
 )
 
@@ -22,10 +24,16 @@ if ($Name -notmatch '^[a-z0-9][a-z0-9\-_]*$') {
     throw "Invalid skill name '$Name'. Use lowercase letters, digits, '-' or '_', starting with a letter or digit."
 }
 
+if (-not [string]::IsNullOrWhiteSpace($Category) -and $Category -notmatch '^[a-z0-9][a-z0-9\-_]*$') {
+    throw "Invalid category '$Category'. Use lowercase letters, digits, '-' or '_', starting with a letter or digit."
+}
+
 $RepoRoot = (Resolve-Path (Join-Path $PSScriptRoot "..")).Path
 $ManifestPath = Join-Path $RepoRoot "skills.manifest.json"
 $TemplatePath = Join-Path $RepoRoot "templates\skill-template\SKILL.md"
-$SkillDir = Join-Path (Join-Path $RepoRoot "skills") $Name
+$SkillBaseDir = if ([string]::IsNullOrWhiteSpace($Category)) { Join-Path $RepoRoot "skills" } else { Join-Path (Join-Path $RepoRoot "skills") $Category }
+$SkillRelPath = if ([string]::IsNullOrWhiteSpace($Category)) { "skills/$Name" } else { "skills/$Category/$Name" }
+$SkillDir = Join-Path $SkillBaseDir $Name
 
 if (Test-Path -LiteralPath $SkillDir) {
     throw "Skill directory already exists: $SkillDir"
@@ -55,7 +63,7 @@ $utf8NoBom = New-Object System.Text.UTF8Encoding($false)
 
 $newEntry = [PSCustomObject]@{
     name    = $Name
-    path    = "skills/$Name"
+    path    = $SkillRelPath
     targets = @($Targets)
     notes   = $Notes
 }
@@ -77,6 +85,6 @@ $json = ($updatedManifest | ConvertTo-Json -Depth 6) + "`n"
 
 Write-Output "Created skill '$Name' at $SkillDir and registered it in skills.manifest.json."
 Write-Output "Next steps:"
-Write-Output "  1. Edit skills\$Name\SKILL.md"
+Write-Output "  1. Edit $SkillRelPath/SKILL.md"
 Write-Output "  2. Run .\scripts\validate-skills.ps1"
 Write-Output "  3. Run .\scripts\sync-skills.ps1"

@@ -8,7 +8,7 @@
   "skills": [
     {
       "name": "collab-dev-workflow",
-      "path": "skills/collab-dev-workflow",
+      "path": "skills/dev-ui/collab-dev-workflow",
       "targets": [
         "gemini"
       ],
@@ -16,7 +16,7 @@
     },
     {
       "name": "feishu-milestone-sync",
-      "path": "skills/feishu-milestone-sync",
+      "path": "skills/company-work/feishu-milestone-sync",
       "targets": [
         "gemini"
       ],
@@ -24,7 +24,7 @@
     },
     {
       "name": "feishu-wiki-sync",
-      "path": "skills/feishu-wiki-sync",
+      "path": "skills/company-work/feishu-wiki-sync",
       "targets": [
         "gemini"
       ],
@@ -32,7 +32,7 @@
     },
     {
       "name": "oa-task-create",
-      "path": "skills/oa-task-create",
+      "path": "skills/company-work/oa-task-create",
       "targets": [
         "gemini"
       ],
@@ -40,7 +40,7 @@
     },
     {
       "name": "version-update-log",
-      "path": "skills/version-update-log",
+      "path": "skills/company-work/version-update-log",
       "targets": [
         "gemini",
         "codex"
@@ -49,7 +49,7 @@
     },
     {
       "name": "product-research-report",
-      "path": "skills/product-research-report",
+      "path": "skills/dev-ui/product-research-report",
       "targets": [
         "gemini",
         "codex"
@@ -58,7 +58,7 @@
     },
     {
       "name": "aliyun-renewal-procurement",
-      "path": "skills/aliyun-renewal-procurement",
+      "path": "skills/company-work/aliyun-renewal-procurement",
       "targets": [
         "codex"
       ],
@@ -66,7 +66,7 @@
     },
     {
       "name": "ohttps-aliyun-ssl-renewal",
-      "path": "skills/ohttps-aliyun-ssl-renewal",
+      "path": "skills/company-work/ohttps-aliyun-ssl-renewal",
       "targets": [
         "codex"
       ],
@@ -74,7 +74,7 @@
     },
     {
       "name": "mcpproxy-setup",
-      "path": "skills/mcpproxy-setup",
+      "path": "skills/tooling/mcpproxy-setup",
       "targets": [
         "gemini",
         "codex",
@@ -84,7 +84,7 @@
     },
     {
       "name": "ui-design-system-sop",
-      "path": "skills/ui-design-system-sop",
+      "path": "skills/dev-ui/ui-design-system-sop",
       "targets": [
         "gemini",
         "codex",
@@ -94,7 +94,7 @@
     },
     {
       "name": "web-design-guidelines",
-      "path": "skills/web-design-guidelines",
+      "path": "skills/dev-ui/web-design-guidelines",
       "targets": [
         "gemini",
         "codex",
@@ -104,7 +104,7 @@
     },
     {
       "name": "ui-review",
-      "path": "skills/ui-review",
+      "path": "skills/dev-ui/ui-review",
       "targets": [
         "gemini",
         "codex",
@@ -114,7 +114,7 @@
     },
     {
       "name": "collab-ui-workflow",
-      "path": "skills/collab-ui-workflow",
+      "path": "skills/dev-ui/collab-ui-workflow",
       "targets": [
         "gemini"
       ],
@@ -122,12 +122,72 @@
     },
     {
       "name": "interactive-demo-video",
-      "path": "skills/interactive-demo-video",
+      "path": "skills/dev-ui/interactive-demo-video",
       "targets": [
         "gemini",
         "codex"
       ],
       "notes": "交互实演风 SaaS/内部功能说明短视频生成技能（60-80s 飞书/Notion 风动态镜头的 1080p MP4、中文旁白+自动闪避BGM+UI微音效+封面+可选飞书群同步）"
+    },
+    {
+      "name": "product-0to1",
+      "path": "skills/overseas-product/product-0to1",
+      "targets": [
+        "gemini",
+        "codex",
+        "agents"
+      ],
+      "notes": "产品从 0 到 1 总控编排技能：识别三维画像、动态裁剪阶段、注入可选品牌 Profile、管控 4 个人工拍板点"
+    },
+    {
+      "name": "product-discovery-prd",
+      "path": "skills/overseas-product/product-discovery-prd",
+      "targets": [
+        "gemini",
+        "codex",
+        "agents"
+      ],
+      "notes": "Stage 1 立项与商业切分：四项 Go/No-Go 需求验证门禁、竞品痛点拆解、文化场景简报、透明定价公式与 PRD.md"
+    },
+    {
+      "name": "product-deploy-seo",
+      "path": "skills/overseas-product/product-deploy-seo",
+      "targets": [
+        "gemini",
+        "codex",
+        "agents"
+      ],
+      "notes": "Stage 3 部署与技术 SEO：跨栈托管选型、预览 noindex 隔离、本地构建公开环境变量防丢失守卫、七项技术 SEO 门禁"
+    },
+    {
+      "name": "product-payment-mor",
+      "path": "skills/overseas-product/product-payment-mor",
+      "targets": [
+        "gemini",
+        "codex",
+        "agents"
+      ],
+      "notes": "Stage 4 全球支付与权益闭环：合规四件套、主商店复用决策树、DB+Webhook 与无库签名激活双模式、Creem/支付宝实操参考"
+    },
+    {
+      "name": "product-analytics-indexing",
+      "path": "skills/overseas-product/product-analytics-indexing",
+      "targets": [
+        "gemini",
+        "codex",
+        "agents"
+      ],
+      "notes": "Stage 5 三层埋点与搜索收录：生产域名脚本守卫、4 步漏斗与隐私脱敏、GSC/Bing/IndexNow 主动推送"
+    },
+    {
+      "name": "product-growth-iteration",
+      "path": "skills/overseas-product/product-growth-iteration",
+      "targets": [
+        "gemini",
+        "codex",
+        "agents"
+      ],
+      "notes": "Stage 6 冷启动与迭代止损：按品类路由 $0 外链渠道、双周搜索词与录屏复盘、45-60 天转向或归档止损铁律"
     }
   ]
 }
