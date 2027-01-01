@@ -38,6 +38,12 @@
    - URL：`https://<subname>.<domain>/api/webhooks/creem`；
    - 事件仅勾选最小集合：`checkout.completed`、`refund.created`、`dispute.created`；
    - 切勿修改或删除兄弟站的 Webhook；点击「显示」读取 `whsec_...` 并直接写入权限 `0600` 的临时 JSON（**禁打印到终端/聊天**）。
+   - **共享主商店广播避坑（实踩必守）**：Creem 会把同商店内**所有商品**的事件广播到商店下全部已启用 Webhook。切忌对 `product !== env.CREEM_PRODUCT_ID` 直接返回 `400`（会把兄弟站失败率拉到 `100%` 并触发重试告警）：
+     - 在验签、`mode`（含 `checkout.mode`）及事件去重后，严格解析 `object.product` / `order.product` / `transaction.product` / `checkout.product`；
+     - 任一非空字段损坏（空串/空白/非字符串）或存在双向产品 ID 冲突 → 返回 `400 INVALID_PRODUCT` 且**不写入 `webhook_events`**（防误消费本产品撤权）；
+     - 归属明确且一致的兄弟产品 → 幂等落库 `webhook_events`（零业务表修改）并返回 **`200 { ok: true, ignored: "other_product" }`**；
+     - 真正缺失 `product` 时保持各自原校验（`checkout.completed` 返回 `400`，`refund/dispute` 保守撤权或按 `422` 校验）。
+     - 若修复前已有历史失败计数，上线后在 Creem Webhook 详情页点一次 **「重置健康状态」** 清零统计。
 4. **新建站点专属 Live API Key**：
    - 命名 `<project>-prod`，校验不以 `creem_test_` 开头；切勿轮换兄弟站密钥。
 5. **写入 Cloudflare Pages 并重部署**：
