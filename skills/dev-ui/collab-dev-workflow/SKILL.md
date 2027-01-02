@@ -3,8 +3,9 @@ name: collab-dev-workflow
 description: >-
   Guides the multi-agent collaborative development workflow pairing the primary
   agent (orchestration, research synthesis, independent judgment, optional
-  `generative_ui` interactive sketch before coding, host verification, optional
-  QA/PM acceptance, Git/OA delivery) with Codex CLI (`codex exec`) for
+  `generative_ui` interactive sketch before coding, optional `tdd` /
+  `e2e-testing-patterns` test strategy submodules, host verification, optional QA/PM
+  acceptance, Git/OA delivery) with Codex CLI (`codex exec`) for
   independent research, requirement/tech-design review, adversarial code review
   (`gpt-6.3-astra`), and coding (`gpt-6.1-sol` default or `gpt-6.3-astra`), plus
   optional coding executors (OpenCode CLI / Qoder CLI / CodeBuddy CLI / ZCode CLI) for
@@ -12,7 +13,7 @@ description: >-
   user asks to produce requirement and technical design documents, generate
   pre-execution requirement sketches, craft prompts or delegate plan reviews, PR
   merges, coding, code reviews, or acceptance testing to Codex / OpenCode /
-  Qoder / CodeBuddy / ZCode CLI, or run the full "需求 -> 方案 -> Codex 审校 -> 可选草图 -> 编码 -> CR -> 可选验收"
+  Qoder / CodeBuddy / ZCode CLI, or run the full "需求 -> 方案 -> Codex 审校 -> 可选草图 -> 编码(可选 TDD/Playwright E2E) -> CR -> 可选验收"
   workflow. Do not use for simple Q&A, direct read-only code lookups, or trivial
   edits when neither requirement docs nor CLI delegation is requested.
 ---
@@ -33,7 +34,7 @@ description: >-
    - **文档 / 方案终审**：默认最多 **2–3 轮**。`P0/P1` 清零即判 **`GO`**；`P2/P3`（含格式、措辞、非阻断边角）仅列清单记录，**不阻断开工**。
    - **Code Review 循环**：默认最多 **3–4 轮**。`VERDICT: P0=0, P1=0` 即判通过，停止继续打磨细节。
    - **非 `Codex gpt-6.3-astra` 编码执行器 5 轮 CR 自动升配切回高阶模型**：当本任务编码执行器不是 `Codex CLI (gpt-6.3-astra)`（包括默认 `Codex CLI (gpt-6.1-sol)` 以及 `OpenCode CLI` / `Qoder CLI` / `CodeBuddy CLI` / `ZCode CLI`）时，若 CR 循环已执行至 **第 5 轮仍未正式通过**（第 5 轮 CR 裁决仍有阻断项，未达成 `VERDICT: P0=0, P1=0`），**自第 5 轮修复起自动升配转为使用 `Codex CLI (gpt-6.3-astra)`**（显式传 `invoke-codex.ps1 -Sandbox workspace-write -Model gpt-6.3-astra` / `invoke-codex.sh --sandbox workspace-write --model gpt-6.3-astra`）接管后续编码与修复任务（先由宿主机核对 `git status --short` / `git diff --stat` 保留已有有效改动，简短告知用户已自动切换并无缝续完，不再继续用原执行器空转）。
-   - **可选草图、双视角验收与可选编码执行器（任务前同机确认）**：**需求交互草图（Sketch）**、**QA（测试工程师）整体测试**与**PM（产品经理）验收**均为独立可选项；此外，凡涉及代码改动且用户未在首轮显式指定编码执行器时，**一并在阶段 1 的 `ask_question` 中增加第 4 项开关「编码执行器：`Codex CLI · gpt-6.1-sol（默认）` / `Codex CLI · gpt-6.3-astra` / 本机可用的 `OpenCode CLI` / `Qoder CLI` / `CodeBuddy CLI` / `ZCode CLI`（均仅负责写代码与修复，调研、方案审校与对抗 CR 始终固定走 `Codex gpt-6.3-astra`）」**（纯只读/仅文档/仅审校单步任务免问；用户首轮已点名某个编码执行器或写码模型时直接锁定不重复问；其中 `opencode`、`qodercli`（或 `qoder`）、`codebuddy`、`zcode`（含桌面端内置 `resources\glm\zcode.cjs` 或 macOS `/Applications/ZCode.app/Contents/Resources/glm/zcode.cjs`）仅在本机检测到可用时动态列出）：
+   - **可选草图、双视角验收、可选编码执行器与可选测试策略（任务前同机确认）**：**需求交互草图（Sketch）**、**QA（测试工程师）整体测试**、**PM（产品经理）验收**以及**自动化测试策略（`常规测试（默认）` / 可选 `tdd` 先测后码 / 可选 `e2e-testing-patterns` 浏览器回归脚本）**均为独立可选项（默认不强制 `tdd` 或新增 `e2e-testing-patterns`）；此外，凡涉及代码改动且用户未在首轮显式指定编码执行器时，**一并在阶段 1 的 `ask_question` 中增加「编码执行器：`Codex CLI · gpt-6.1-sol（默认）` / `Codex CLI · gpt-6.3-astra` / 本机可用的 `OpenCode CLI` / `Qoder CLI` / `CodeBuddy CLI` / `ZCode CLI`（均仅负责写代码与修复，调研、方案审校与对抗 CR 始终固定走 `Codex gpt-6.3-astra`）」**（纯只读/仅文档/仅审校单步任务免问；用户首轮已点名某项开关或写码模型时直接锁定不重复问；其中 `opencode`、`qodercli`（或 `qoder`）、`codebuddy`、`zcode`（含桌面端内置 `resources\glm\zcode.cjs` 或 macOS `/Applications/ZCode.app/Contents/Resources/glm/zcode.cjs`）仅在本机检测到可用时动态列出）：
      - 若开启**需求交互草图**：在需求文档与技术文档定稿后、**正式开始编码执行前**，默认统一由宿主机主控（Antigravity）根据需求文档与技术方案（存量系统改造须先对照真实前端源码，复杂多页再用 `ego-browser` 实看）生成 **100% 离线自包含的可交互 HTML 草图**，内置「现网态 ↔ 目标态」切换与差异高亮标注，供用户一眼看清与当前系统的区别并确认；如有调整同步回写文档，确认通过后再启动编码（阶段 1–2 若用户提前要求画方向对齐草图，亦沿用同一套差异对比规范）。
      - 若开启 **QA / PM 验收**：遵循**「本地开发环境优先闭环，硬缺口经确认再升级测试服」**原则（不新增阶段 1 提问）。编码与门禁完成后，默认直接启动并使用**完整本地开发环境**（本地 Docker/后端服务 + 本地数据库/Redis + 前端 `development` 模式直连本地后端，或本地桌面端；**不要默认用 `--mode test` 连远程测试 API 或手写浏览器 XHR Mock 替代本地开发环境**，仅在本地后端确实无法启动或用户明确要求纯前端 Mock 时才降级并说明），按已开启项严格顺序迭代：**「先 QA（测试工程师）整体测试 → 原开发分支修复并刷新本地环境 → 再 PM（产品经理）验收 → 原开发分支修复并刷新本地环境」**；只要本轮任一已开启阶段做过修复，就自动再跑下一轮复验，直到连续一整轮所有已开启阶段均无待修问题。**本地闭环清零前严禁为验收提前合入 `test` 推测试服**；本地全部清零且无本地无法覆盖的硬缺口即判验收通过；仅存在硬缺口（或用户明确指定测试服）时，说明具体缺口并经用户确认后再提测补验对应子项。
    - 达轮次上限（非 `Codex gpt-6.3-astra` 编码执行器若执行至第 5 轮 CR 仍未正式通过，须先按上述规则自动升配切回 `Codex gpt-6.3-astra` 接管编码），或连续两轮仅剩非阻断项 / 因补丁引发的新边角矛盾、同一验收缺陷连续 2 轮反复未收敛，或命中 `Non-Goals`/需拍板取舍/外部环境与人工登录阻塞时，**立刻暂停循环**，汇总剩余项、影响与推荐取舍交用户拍板。
@@ -47,6 +48,8 @@ description: >-
    - OA 面向测试的需求正文 → `twzg-oa-requirements`；创建普通 OA 任务 → `oa-task-create`
    - 官方文档查阅、最佳实践搜索、浏览器体验与验收 → `ego-browser`（遵循全局 `use-ego-browser` 规则，不调用内置 `browser` 子代理）
    - 对话内联紧凑微交互草图 → `generative_ui`；完整页面独立草图统一由宿主机主控输出 100% 离线自包含 HTML（零外部 CDN，详见阶段 4）
+   - 需求驱动先测后码（仅阶段 1 选定开启时按子模块调用，非必选） → `tdd`（严格以需求/规格文档为独立真相源确认公共测试边界 `Seams`，按「先红（失败测试）→ 后绿（最小实现）」垂直切片推进，禁写照抄实现逻辑的同义反复断言 `Tautological`）
+   - Web 端自动化 E2E 回归脚本（仅涉及 Web 页面且阶段 1 选定开启时按子模块调用，非必选） → `e2e-testing-patterns`（严格对照需求文档验收标准编写 Page Object Model + Fixtures + `getByRole`/`getByLabel` 语义化定位器脚本，禁硬编码 `waitForTimeout`，跑红优先排查业务代码偏差而非改松断言）
 8. **按条件并行，严控嵌套与资源冲突**（默认串行；满足解耦条件时主动并行提速，细则见 [codex-cli-runbook.md](./references/codex-cli-runbook.md)）：
    - **选型**：同仓只读多视角（调研 / 多角度 CR）优先单 `codex exec` 内启用 Subagents（设 `agents.max_concurrent_threads_per_session`）；跨仓 / 前后端独立写、多 PR 或异构沙盒才并行起多个 `codex exec`。
    - **上限与防嵌套**：默认 `workspace-write` ≤ 2–3 路、`read-only` ≤ 3–4 路（超出分波次）；多路 `codex exec` 默认传 `-c agents.enabled=false` 避免“外层 × 内层”乘法并发，并按任务复杂度按需降配模型 / 推理 / 速度档（`priority` / `ultrafast` 档位额度消耗更高）。
@@ -72,8 +75,8 @@ Windows 沙盒下 `.git` 通常只读，部分测试写临时目录会触发 `EP
 | 官方文档查阅与最佳实践搜索 | 宿主机（默认）或 Codex CLI | **强制使用 `ego-browser`**；日常由宿主机查完后将版本、URL 与关键结论内联进 `scratch/` 提示词，保持 Codex `read-only` / `workspace-write` 最小权限 |
 | 外部/竞品调研、方案审阅、对抗 CR | Codex CLI（`read-only`，固定 `gpt-6.3-astra`） | 独立视角挑战假设，给出 `P0–P3` 与 `GO/NO-GO`（若需 Codex 直调 `ego-browser` 调研则见 runbook 沙盒说明） |
 | 需求交互草图生成与对齐（可选，任务前确认） | 宿主机主控（纯离线 HTML / 内联 `generative_ui`） | 任务开始前与 QA / PM 同机确认开关；阶段 4 编码前正式把关（阶段 1–2 亦可按需提前画方向对齐草图）；存量改造须还原真实上下游入口并内置「现网态 ↔ 目标态」切换与差异高亮标注，确认变更回写文档后再开工 |
-| worktree 创建、`git merge --no-commit`、装依赖 | 宿主机 | 避免沙盒 `.git` 只读和网络/权限阻塞 |
-| 生产代码与单元测试编写 | Codex CLI（`workspace-write`，默认 `gpt-6.1-sol`；可选 `gpt-6.3-astra`）或 OpenCode CLI / Qoder CLI / CodeBuddy CLI / ZCode CLI（阶段 1 可选） | 严格限定文件白名单，禁跑 Git 写命令与包安装；默认走 `Codex (gpt-6.1-sol)` 时直接调 [invoke-codex.ps1](./scripts/invoke-codex.ps1) / [invoke-codex.sh](./scripts/invoke-codex.sh)（`-Sandbox workspace-write` 默认即 `gpt-6.1-sol`，直接继承本机 `config.toml` 推理强度与 `service_tier`）；选 `Codex (gpt-6.3-astra)` 时显式传 `-Model gpt-6.3-astra` / `--model gpt-6.3-astra`；走 OpenCode 用 [invoke-opencode.ps1](./scripts/invoke-opencode.ps1) / [invoke-opencode.sh](./scripts/invoke-opencode.sh)（`--standalone` + `OPENCODE_CONFIG_CONTENT` 硬拦截 Git/装包，与 Codex 共享 `AGENTS.md` 和 `.agents/skills/`），走 Qoder 用 [invoke-qoder.ps1](./scripts/invoke-qoder.ps1) / [invoke-qoder.sh](./scripts/invoke-qoder.sh)（`--permission-mode dont_ask` + `--disallowed-tools` 硬拦截 Git/装包与内置 worktree，自动过滤 stdout 启动杂讯），走 CodeBuddy 用 [invoke-codebuddy.ps1](./scripts/invoke-codebuddy.ps1) / [invoke-codebuddy.sh](./scripts/invoke-codebuddy.sh)（含 `--disallowedTools` 硬护栏），走 ZCode 用 [invoke-zcode.ps1](./scripts/invoke-zcode.ps1) / [invoke-zcode.sh](./scripts/invoke-zcode.sh)（隔离 worktree + `--attach` 投递 + 可选 `-NoBash` / `--no-bash`）；结束后宿主机必查 `git status` 白名单 |
+| worktree 创建、`git merge --no-commit`、装依赖 | 宿主机 | 避免沙盒 `.git` 只读和网络/权限阻塞；若开启 `Playwright E2E` 且目标 Web 仓库尚未初始化 `@playwright/test`，由宿主机在阶段 5 前完成依赖与浏览器二进制安装 |
+| 生产代码与自动化测试编写（单测 / 可选 TDD / 可选 Playwright E2E） | Codex CLI（`workspace-write`，默认 `gpt-6.1-sol`；可选 `gpt-6.3-astra`）或 OpenCode CLI / Qoder CLI / CodeBuddy CLI / ZCode CLI（阶段 1 可选） | 严格限定文件白名单，禁跑 Git 写命令与包安装；按阶段 1 锁定的 `测试策略` 决定是否加载 `tdd` / `e2e-testing-patterns` 子模块规范（默认常规测试不强制）；若沙盒内起本地端口或启动 Playwright 浏览器触发 `EPERM`/权限限制，立即停止重试交由宿主机门禁实跑；默认走 `Codex (gpt-6.1-sol)` 时直接调 [invoke-codex.ps1](./scripts/invoke-codex.ps1) / [invoke-codex.sh](./scripts/invoke-codex.sh)（`-Sandbox workspace-write` 默认即 `gpt-6.1-sol`，直接继承本机 `config.toml` 推理强度与 `service_tier`）；选 `Codex (gpt-6.3-astra)` 时显式传 `-Model gpt-6.3-astra` / `--model gpt-6.3-astra`；走 OpenCode 用 [invoke-opencode.ps1](./scripts/invoke-opencode.ps1) / [invoke-opencode.sh](./scripts/invoke-opencode.sh)（`--standalone` + `OPENCODE_CONFIG_CONTENT` 硬拦截 Git/装包，与 Codex 共享 `AGENTS.md` 和 `.agents/skills/`），走 Qoder 用 [invoke-qoder.ps1](./scripts/invoke-qoder.ps1) / [invoke-qoder.sh](./scripts/invoke-qoder.sh)（`--permission-mode dont_ask` + `--disallowed-tools` 硬拦截 Git/装包与内置 worktree，自动过滤 stdout 启动杂讯），走 CodeBuddy 用 [invoke-codebuddy.ps1](./scripts/invoke-codebuddy.ps1) / [invoke-codebuddy.sh](./scripts/invoke-codebuddy.sh)（含 `--disallowedTools` 硬护栏），走 ZCode 用 [invoke-zcode.ps1](./scripts/invoke-zcode.ps1) / [invoke-zcode.sh](./scripts/invoke-zcode.sh)（隔离 worktree + `--attach` 投递 + 可选 `-NoBash` / `--no-bash`）；结束后宿主机必查 `git status` 白名单 |
 | 快速单测自检 | 所选编码执行器（Codex / OpenCode / Qoder / CodeBuddy / ZCode CLI） | 遇沙盒 `EPERM` 立刻停止重试，回报宿主机；非 `Codex gpt-6.3-astra` 编码执行器（默认 `Codex (gpt-6.1-sol)` / `OpenCode` / `Qoder` / `CodeBuddy` / `ZCode` 等）若中途额度耗尽、模型/鉴权/网关失败，或 **CR 已执行至第 5 轮仍未正式通过**，宿主机核对 `git status` 后自动无缝切换/升配接管后续编码与修复（5 轮 CR 未过或 `gpt-6.1-sol` 异常时显式升配 `-Model gpt-6.3-astra` / `--model gpt-6.3-astra`） |
 | 完整测试矩阵、typecheck、命名/架构门禁 | 宿主机 | 补跑全量验证与沙盒 `EPERM` 用例 |
 | QA → PM 双视角迭代验收（可选，任务前确认） | 宿主机主控（默认）或 Codex CLI | 任务开始前向用户分别确认是否开启 QA / PM 验收；开发与门禁完成后仅执行已开启项（两者都开时严格先 QA 整体测试、再 PM 产品验收，默认由主控亲自执行，用户指定时委派 Codex CLI）。**遵循本地优先**：由宿主机负责本地环境启停、反漂移核验与临时进程收尾；发现已核实问题回原开发分支修复并刷新本地环境直至清零，不为了多轮返工提前提测；仅命中硬缺口且经用户确认后再升级测试服补验；涉及页面统一使用 `ego-browser`，严禁直连正式服写库，仅操作指定隔离试点/测试数据并记录待清理单号 |
@@ -84,19 +87,24 @@ Windows 沙盒下 `.git` 通常只读，部分测试写临时目录会触发 `EP
 按阶段按需读取 `references/`，不一次性加载全部参考文件。
 
 ### 阶段 1：摸底与前置确认
-- **前置确认可选开关**（凡涉及代码改动/交付的任务；纯只读调研、仅审方案、仅 CR 或仅写文档的单步任务免问）：若用户首轮未明确选择，**任务开始执行时必须用 `ask_question` 一次性分别询问以下四项**（用户首轮已显式指定的项直接锁定不重复问；第 4 项中的 `OpenCode` / `Qoder` / `CodeBuddy` / `ZCode` 仅在本机检测到可用时动态展示）：
+- **前置确认可选开关**（凡涉及代码改动/交付的任务；纯只读调研、仅审方案、仅 CR 或仅写文档的单步任务免问）：若用户首轮未明确选择，**任务开始执行时必须用 `ask_question` 一次性分别询问以下五项**（用户首轮已显式指定的项直接锁定不重复问；第 4 项中的 `OpenCode` / `Qoder` / `CodeBuddy` / `ZCode` 仅在本机检测到可用时动态展示；第 5 项中的 `Playwright E2E` 选项仅在涉及 Web 页面任务时展示）：
   1. **需求交互草图**：写完需求与技术文档后、正式开始编码前，是否需要根据需求文档生成可交互 HTML 草图？
   2. **功能整体测试（QA）**：本次功能完成后，是否需要以**测试工程师（QA）**视角整体测试？
   3. **产品经理验收（PM）**：本次功能完成后，是否需要以**产品经理（PM）**视角验收？
   4. **编码执行器（未显式指定时提问）**：本次编码与修复阶段走 **`Codex CLI · gpt-6.1-sol（默认）`**、**`Codex CLI · gpt-6.3-astra`**，还是本机可用的 **OpenCode CLI** / **Qoder CLI** / **CodeBuddy CLI** / **ZCode CLI**（均仅负责写码/修复，方案审校与对抗 CR 始终固定走 `Codex gpt-6.3-astra`）？
-  - 将确认结果（`草图: 开启/跳过`，`QA: 开启/跳过`，`PM: 开启/跳过`，`编码执行器: Codex(gpt-6.1-sol)/Codex(gpt-6.3-astra)/OpenCode/Qoder/CodeBuddy/ZCode`）显式记录并贯通后续阶段；若直接从已有文档切入编码或 PR 融合阶段且此前未确认，同样在正式开始执行前补问一次。
+  5. **自动化测试策略（可选，非必选）**：
+     - **`常规测试（默认）`**：按仓库既有测试习惯补齐必要单测并跑通现有门禁，不强制 TDD 仪式或新增 E2E 脚本；
+     - **`开启 TDD 先测后码（tdd 技能）`**：严格按需求规格确认公共边界（Seams）并先写失败测试（Red）再写最小实现（Green），防照抄实现自证；
+     - **`开启 Playwright E2E 回归脚本（e2e-testing-patterns 技能，仅 Web 页面展示）`**：按需求验收标准沉淀可重复运行的浏览器 E2E 回归脚本（防迭代改崩，与阶段 6 `ego-browser` 人工式探索 QA 互补）；
+     - **`同时开启 TDD + Playwright E2E`**（仅 Web 页面展示：核心逻辑走 `tdd` 先红后绿，页面主流程沉淀 `e2e-testing-patterns` 回归脚本）。
+  - 将确认结果（`草图: 开启/跳过`，`测试策略: 常规(默认)/TDD/Playwright-E2E/TDD+Playwright-E2E`，`QA: 开启/跳过`，`PM: 开启/跳过`，`编码执行器: Codex(gpt-6.1-sol)/Codex(gpt-6.3-astra)/OpenCode/Qoder/CodeBuddy/ZCode`）显式记录并贯通后续阶段；若直接从已有文档切入编码或 PR 融合阶段且此前未确认，同样在正式开始执行前补问一次。
 - 先拿一手证据：核查源码/锁定版本依赖与线上数据；涉及现有页面先用 `ego-browser` 从 QA + PM 视角体验；命中「官方文档实查」触发条件（含外部方案、竞品、无先例第三方 API/配置或依赖升级）时，**强制使用 `ego-browser` 查阅一手官方文档与搜索最佳实践**，记录版本号、URL 与关键结论（独立调研见 [prompt-templates.md](./references/prompt-templates.md) 模板 1）。
 - 只对会实质改变方案的分歧用 `ask_question` 向用户澄清。
 
 ### 阶段 2：产出需求与技术文档
 - 读取 [doc-templates.md](./references/doc-templates.md)，按任务体量选择「需求 + 技术双文档」或「轻量 PR 融合/修复计划」，并按唯一入口约定落盘（产品需求统一落 `D:\公司资料\06_项目资料\<项目名>\01_需求与规划\`，技术方案与任务包随代码仓维护）。
 - 业务需求优先采用 4 段式（OA 研发需求遵循 `twzg-oa-requirements`）；纯工程治理采用 5 段式 PRD。
-- 技术方案必须锁定源码路径、官方依据（版本号 + `ego-browser` 实查 URL 或本地类型路径 + 采纳结论）、逐文件改动清单、边界风险、TDD 验证矩阵与回滚方式。
+- 技术方案必须锁定源码路径、官方依据（版本号 + `ego-browser` 实查 URL 或本地类型路径 + 采纳结论）、逐文件改动清单、边界风险、验证矩阵（常规门禁，及按阶段 1 开关按需纳入的 `tdd` 边界切片 / `e2e-testing-patterns` 回归用例映射）与回滚方式。
 
 ### 阶段 3：双模型方案审校（上限 2–3 轮）
 - 套用 [prompt-templates.md](./references/prompt-templates.md) 模板 2，将提示词写入 `scratch/`，通过 [invoke-codex.ps1](./scripts/invoke-codex.ps1)（Windows）或 [invoke-codex.sh](./scripts/invoke-codex.sh)（macOS/Linux）以 `read-only` 沙盒调用 Codex 审阅。
@@ -124,8 +132,8 @@ Windows 沙盒下 `.git` 通常只读，部分测试写临时目录会触发 `EP
 
 ### 阶段 5：环境准备与委派编码
 - 如用户要求，先在 OA 创建或关联研发需求单。
-- 宿主机完成隔离 worktree、`git merge --no-commit` 与依赖安装。
-- 套用 [prompt-templates.md](./references/prompt-templates.md) 模板 3 编写执行提示词（若经过阶段 4 草图对齐，提示词须引用同步草图结论后的最新需求/技术规格），写明宿主机已完成项、文件白名单、禁改项、项目硬约束（如命名门禁、TDD 切片）与 `EPERM` 止损规则。
+- 宿主机完成隔离 worktree、`git merge --no-commit` 与依赖安装（若开启 `Playwright E2E` 且目标 Web 仓库尚未安装 `@playwright/test`，由宿主机同步完成 `@playwright/test` 与浏览器二进制安装）。
+- 套用 [prompt-templates.md](./references/prompt-templates.md) 模板 3 编写执行提示词（若经过阶段 4 草图对齐，提示词须引用同步草图结论后的最新需求/技术规格），写明宿主机已完成项、文件白名单（含按需新增/修改的测试目录）、禁改项、项目硬约束（如命名门禁）、按阶段 1 锁定的 `测试策略` 注入对应规范（默认常规测试不强制先红后绿或新增 E2E；仅开启 `TDD` 时注入 `tdd` 边界与先红后绿要求，仅开启 `Playwright E2E` 时注入 `e2e-testing-patterns` POM/语义化定位器与“以需求为准禁改松断言”要求）与 `EPERM` 止损规则。
 - **按阶段 1 锁定的 `编码执行器` 启动编码**（Windows 用 `.ps1`，macOS / Linux 用 `.sh`）：
   - `Codex (gpt-6.1-sol)`（默认写码模型）：经 [invoke-codex.ps1](./scripts/invoke-codex.ps1) / [invoke-codex.sh](./scripts/invoke-codex.sh) 以 `workspace-write` 沙盒启动（不传 `-Model` 即默认走 `gpt-6.1-sol`，推理强度与 `service_tier` 直接继承本机 `~/.codex/config.toml`；提示词与报告沿用 `scratch/codex-<topic>-exec-prompt.md` / `codex-<topic>-exec-report.md`，核验脚本摘要输出的 `model=gpt-6.1-sol`；前后端解耦或多 PR 互不重叠时，按原则 8 并行启动多个 `codex exec`，文件集合严格零重叠、禁嵌套 Subagents）；若中途遇模型限流/异常，宿主机核对已有改动后显式加 `-Model gpt-6.3-astra` / `--model gpt-6.3-astra` 无缝升配续完剩余项。
   - `Codex (gpt-6.3-astra)`（可选高阶模型）：经 [invoke-codex.ps1](./scripts/invoke-codex.ps1)（`-Sandbox workspace-write -Model gpt-6.3-astra`）或 [invoke-codex.sh](./scripts/invoke-codex.sh)（`--sandbox workspace-write --model gpt-6.3-astra`）启动（核验脚本摘要输出的 `model=gpt-6.3-astra`）。
@@ -135,9 +143,9 @@ Windows 沙盒下 `.git` 通常只读，部分测试写临时目录会触发 `EP
   - `ZCode`（可选）：按 [zcode-cli-runbook.md](./references/zcode-cli-runbook.md) 经 [invoke-zcode.ps1](./scripts/invoke-zcode.ps1) / [invoke-zcode.sh](./scripts/invoke-zcode.sh) 以 `workspace-write` 沙盒启动（自动注入 `ZCODE_BUILTIN_PROVIDER_CONFIG_FILE` 并通过 `--attach` 投递长提示词；提示词与报告命名为 `scratch/zcode-<topic>-exec-prompt.md` / `zcode-<topic>-exec-report.md`；纯文件改动可加 `-NoBash` / `--no-bash`）；完成后宿主机立即核查 `git status --short` 与 `git diff --stat` 确认零越界文件与无意外 Git 写操作；若中途额度耗尽或登录失效，宿主机核对已有改动后无缝切回 `invoke-codex.ps1` / `invoke-codex.sh` 续完剩余项。
 
 ### 阶段 6：对抗 CR、宿主机验证与双视角验收（CR 上限 3–4 轮）
-- **Code Review**：套用模板 4 **始终使用 Codex CLI（固定 `gpt-6.3-astra`）**（`invoke-codex.ps1 -Sandbox read-only` 或 `invoke-codex.sh --sandbox read-only`）审阅 `git diff <base>` 与未跟踪源码（可与宿主机测试门禁并行）；主控甄别并安排当前所选编码执行器（`Codex (gpt-6.1-sol)` / `Codex (gpt-6.3-astra)` / `OpenCode` / `Qoder` / `CodeBuddy` / `ZCode`）修复 `P0/P1`（每轮先明确最小修复方案，再委派修改），循环至 `VERDICT: P0=0, P1=0` 或达轮次上限交用户拍板。
+- **Code Review**：套用模板 4 **始终使用 Codex CLI（固定 `gpt-6.3-astra`）**（`invoke-codex.ps1 -Sandbox read-only` 或 `invoke-codex.sh --sandbox read-only`）审阅 `git diff <base>` 与未跟踪源码（可与宿主机测试门禁并行；若开启 `TDD` 或 `Playwright E2E`，额外核查有无照抄实现代码的同义反复断言、脆弱 CSS/XPath 或 `waitForTimeout` 硬等待，以及有无为凑通过擅自放宽需求规格断言）；主控甄别并安排当前所选编码执行器（`Codex (gpt-6.1-sol)` / `Codex (gpt-6.3-astra)` / `OpenCode` / `Qoder` / `CodeBuddy` / `ZCode`）修复 `P0/P1`（每轮先明确最小修复方案，再委派修改），循环至 `VERDICT: P0=0, P1=0` 或达轮次上限交用户拍板。
   - **非 `Codex gpt-6.3-astra` 编码执行器自动升配切回高阶模型**：若当前编码执行器不是 `Codex CLI (gpt-6.3-astra)`（包括默认 `Codex (gpt-6.1-sol)` 以及 `OpenCode` / `Qoder` / `CodeBuddy` / `ZCode`），且 CR 已执行至 **第 5 轮仍未正式通过**（仍有 `P0/P1 > 0`），宿主机核对 `git status --short` 与 `git diff --stat` 后，**自第 5 轮修复起自动升配切换编码执行器为 `Codex CLI (gpt-6.3-astra)`**（显式传 `invoke-codex.ps1 -Sandbox workspace-write -Model gpt-6.3-astra` / `invoke-codex.sh --sandbox workspace-write --model gpt-6.3-astra`）接管后续全部编码/修复任务，并简短告知用户已完成自动切换。
-- **宿主机门禁**：运行完整受影响测试、类型检查、架构/命名门禁与 `git diff --check`，补跑 Codex 沙盒内 `EPERM` 的用例。
+- **宿主机门禁**：运行完整受影响测试、类型检查、架构/命名门禁与 `git diff --check`，补跑 Codex 沙盒内 `EPERM` 的用例；若开启 `Playwright E2E`，由宿主机启动/连接本地服务实跑完整 `playwright test` 套件（规避 CLI 沙盒端口/浏览器限制）——需求驱动断言跑红时优先定位并修复业务实现偏差，严禁为凑绿灯削弱需求断言。
 - **可选双视角迭代验收（按任务前确认的开关执行，本地优先、先 QA 后 PM）**：
   - 若用户确认**两项均跳过**，直接进入阶段 7 并显式标注「用户选择跳过」；若中途才补齐流程且此前未询问，进入本步前补问一次。
   - **验收环境路由（本地优先，不新增前置提问）**：
@@ -152,7 +160,7 @@ Windows 沙盒下 `.git` 通常只读，部分测试写临时目录会触发 `EP
 
 ### 阶段 7：交付收尾
 - 在用户授权范围内由宿主机完成 `git commit` / `push` / 创建或合并 PR、清理临时 worktree/分支、回填 OA 状态与验收摘要。
-- 汇报时先给结论、改动与验证证据（区分已通过 / 未运行 / 不适用，并注明交互草图、QA 与 PM 验收各自为已确认或已通过 / 阻塞 / 用户选择跳过，以及实际验收环境为 `本地` / `已授权测试服` / `本地 + 测试服补验`；若存在待确认的测试服补验缺口或应要求保留预览的本地入口与 PID 一并列明），再列出留存的 `P2/P3` 建议与待授权动作。
+- 汇报时先给结论、改动与验证证据（区分已通过 / 未运行 / 不适用，并注明交互草图、测试策略（常规 / TDD / Playwright E2E）、QA 与 PM 验收各自为已确认或已通过 / 阻塞 / 用户选择跳过，以及实际验收环境为 `本地` / `已授权测试服` / `本地 + 测试服补验`；若存在待确认的测试服补验缺口或应要求保留预览的本地入口与 PID 一并列明），再列出留存的 `P2/P3` 建议与待授权动作。
 
 ## 五、参考文件与脚本索引
 

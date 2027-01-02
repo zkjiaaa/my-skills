@@ -11,9 +11,10 @@
 ```text
 my-skills/
 ├── skills.manifest.json         # Skill 清单与各端目标目录映射
-├── skills/                      # 所有自建 Skill 源码（按 4 个一级分类目录组织）
+├── skills/                      # 所有自建 Skill 源码（按 5 个一级分类目录组织）
 │   ├── overseas-product/        # 出海与新站从 0 到 1 模块化套件（1 总控 + 5 阶段）
 │   ├── dev-ui/                  # 通用研发协作、UI 设计/审查、演示视频与产品调研（7 个）
+│   ├── qa-testing/              # 测试驱动、Web 调试排障、E2E 回归工程与完工实证门禁（4 个）
 │   ├── company-work/            # 公司 OA、飞书、文档结构、发版与阿里云/证书运维（7 个）
 │   └── tooling/                 # 本机开发环境与基建工具（mcpproxy-setup、gemlatch-delegation）
 ├── scripts/
@@ -29,7 +30,7 @@ my-skills/
 
 | Skill | 同步目标端 | 说明 |
 | --- | --- | --- |
-| `dev-ui/collab-dev-workflow` | `gemini` (`~/.gemini/config/skills.json`) | 多模型协作研发与审校工作流（主 Agent + Codex 审校/CR + Codex/CodeBuddy/ZCode/Qoder 可选编码） |
+| `dev-ui/collab-dev-workflow` | `gemini` (`~/.gemini/config/skills.json`) | 多模型协作研发与审校工作流（主 Agent + Codex 审校/CR + Codex/CodeBuddy/ZCode/Qoder/OpenCode 可选编码 + 可选 `tdd` / `e2e-testing-patterns` 测试策略） |
 | `company-work/feishu-milestone-sync` | `gemini` (`~/.gemini/config/skills.json`) | 飞书里程碑与需求精简同步规范 |
 | `company-work/feishu-wiki-sync` | `gemini` (`~/.gemini/config/skills.json`) | 本地 Markdown 知识包原生 XML 同步至飞书知识库规范 |
 | `company-work/oa-task-create` | `gemini` (`~/.gemini/config/skills.json`) | 公司 OA 创建任务 4 段式规范 |
@@ -51,6 +52,10 @@ my-skills/
 | `overseas-product/product-payment-mor` | `gemini` + `codex` + `agents` | Stage 4 全球支付与权益（合规四件套、主商店复用决策树、DB+Webhook / 无库激活码双模式、Creem + 支付宝参考手册） |
 | `overseas-product/product-analytics-indexing` | `gemini` + `codex` + `agents` | Stage 5 三层埋点与搜索收录（生产域名脚本守卫、4 步漏斗与隐私脱敏、GSC / Bing / IndexNow 主动推送） |
 | `overseas-product/product-growth-iteration` | `gemini` + `codex` + `agents` | Stage 6 `$0` 冷启动与迭代止损（品类路由、双周搜索词与录屏复盘、45–60 天转向或归档止损铁律） |
+| `qa-testing/tdd` | `gemini` + `codex` + `agents` | 需求驱动测试先行（Red-Green-Refactor）：锁定公共接口边界 Seams，禁写同义反复与实现耦合测试（来源 `mattpocock/skills`） |
+| `qa-testing/webapp-testing` | `gemini` + `codex` + `agents` | 本地 Web 应用自动化测试与排障工具箱：多服务启停托管（`with_server.py`）与 Playwright DOM/Console 先侦察后断言（来源 `anthropics/skills`） |
+| `qa-testing/e2e-testing-patterns` | `gemini` + `codex` + `agents` | 生产级 Playwright / Cypress E2E 回归测试工程规范：Page Object Model、Fixtures 数据隔离与防 Flaky 稳定性治理（来源 `wshobson/agents`） |
+| `qa-testing/verification-before-completion` | `gemini` + `codex` + `agents` | 完工与提交前实证门禁：强制当场执行完整验证命令并核验真实退出码与输出后方可宣称完成（来源 `obra/superpowers`） |
 
 ## 日常迭代流程
 

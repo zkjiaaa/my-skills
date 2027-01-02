@@ -12,7 +12,7 @@
       "targets": [
         "gemini"
       ],
-      "notes": "多模型协作研发与审校工作流（主 Agent + Codex 审校/CR + Codex/CodeBuddy/ZCode 可选编码）"
+      "notes": "多模型协作研发与审校工作流（主 Agent + Codex 审校/CR + 多 CLI 可选编码 + 可选 TDD/E2E 测试策略）"
     },
     {
       "name": "feishu-milestone-sync",
@@ -206,6 +206,46 @@
         "agents"
       ],
       "notes": "Stage 6 冷启动与迭代止损：按品类路由 $0 外链渠道、双周搜索词与录屏复盘、45-60 天转向或归档止损铁律"
+    },
+    {
+      "name": "tdd",
+      "path": "skills/qa-testing/tdd",
+      "targets": [
+        "gemini",
+        "codex",
+        "agents"
+      ],
+      "notes": "需求驱动测试先行（Red-Green-Refactor）：锁定公共接口边界 Seams，禁写同义反复与实现耦合测试（来源：mattpocock/skills）"
+    },
+    {
+      "name": "webapp-testing",
+      "path": "skills/qa-testing/webapp-testing",
+      "targets": [
+        "gemini",
+        "codex",
+        "agents"
+      ],
+      "notes": "本地 Web 应用自动化测试与排障工具箱：多服务启停托管（with_server.py）与 Playwright DOM/Console 先侦察后断言（来源：anthropics/skills）"
+    },
+    {
+      "name": "e2e-testing-patterns",
+      "path": "skills/qa-testing/e2e-testing-patterns",
+      "targets": [
+        "gemini",
+        "codex",
+        "agents"
+      ],
+      "notes": "生产级 Playwright / Cypress E2E 回归测试工程规范：Page Object Model、Fixtures 数据隔离与防 Flaky 稳定性治理（来源：wshobson/agents）"
+    },
+    {
+      "name": "verification-before-completion",
+      "path": "skills/qa-testing/verification-before-completion",
+      "targets": [
+        "gemini",
+        "codex",
+        "agents"
+      ],
+      "notes": "完工与提交前实证门禁：强制当场执行完整验证命令并核验真实退出码与输出后方可宣称完成（来源：obra/superpowers）"
     }
   ]
 }
