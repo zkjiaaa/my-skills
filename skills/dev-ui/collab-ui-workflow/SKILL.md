@@ -130,6 +130,7 @@ description: >-
    - 收尾时清理临时浏览器任务空间（`task.finish({ keep: [] })`）与本次临时拉起的本地服务进程（除非用户要求保留预览）。
 
 ### 阶段 7：Before / After 交付收尾
+- **遵循 `verification-before-completion` 实证交卷铁律**：不轻信编码执行器口头回报；三项门禁 `PASS`、生产构建 `exit 0` 与 Before/After 结论均须基于宿主机本轮新鲜实跑输出与真实截图证据，严禁无实证宣称完成。
 - 按 [references/design-contract-and-qa.md](./references/design-contract-and-qa.md) 输出交付报告：
   1. **三项独立裁决总表**（静态 UI Review / 真机 Design QA / 功能与体验回归，如实标明验证范围与视口）
   2. **`UI-01...` 逐项 Before / After 对照与截图证据**

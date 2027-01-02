@@ -50,6 +50,9 @@ description: >-
    - 对话内联紧凑微交互草图 → `generative_ui`；完整页面独立草图统一由宿主机主控输出 100% 离线自包含 HTML（零外部 CDN，详见阶段 4）
    - 需求驱动先测后码（仅阶段 1 选定开启时按子模块调用，非必选） → `tdd`（严格以需求/规格文档为独立真相源确认公共测试边界 `Seams`，按「先红（失败测试）→ 后绿（最小实现）」垂直切片推进，禁写照抄实现逻辑的同义反复断言 `Tautological`）
    - Web 端自动化 E2E 回归脚本（仅涉及 Web 页面且阶段 1 选定开启时按子模块调用，非必选） → `e2e-testing-patterns`（严格对照需求文档验收标准编写 Page Object Model + Fixtures + `getByRole`/`getByLabel` 语义化定位器脚本，禁硬编码 `waitForTimeout`，跑红优先排查业务代码偏差而非改松断言）
+   - 本地开发服启停托管与前端 DOM/Console 临时侦察排障（阶段 5/6 按需辅助调用，非必选） → `webapp-testing`（通过内置 `scripts/with_server.py` 托管多服务启停，等待 `networkidle` 后先抓取真实渲染 DOM、截图与 Console 报错再写断言或排障，临时脚本测完即清不入库；需保留用户真实登录态或人工接管的页面操作仍走 `ego-browser`）
+   - 前端页面布局几何与交互安全体检（阶段 6 开启 QA 且改动涉及前端页面时联动调用；纯 UI/UX 改版专项走孪生总控 `collab-ui-workflow`） → `ui-review`（结合 `ego-browser` 真机像素几何扫描核查桌面/移动视口无横向溢出、遮挡、裁切与对比度硬伤）
+   - 完工汇报与提交前实证门禁（阶段 6 门禁与阶段 7 交付的默认底线铁律） → `verification-before-completion`（严禁凭“应该好了”或轻信子 Agent 口头回报宣称完成；宿主机必须独立核查 `git diff` 并当场完整运行最新验证命令、核实真实退出码与通过计数后，方可带新鲜证据汇报或提交）
 8. **按条件并行，严控嵌套与资源冲突**（默认串行；满足解耦条件时主动并行提速，细则见 [codex-cli-runbook.md](./references/codex-cli-runbook.md)）：
    - **选型**：同仓只读多视角（调研 / 多角度 CR）优先单 `codex exec` 内启用 Subagents（设 `agents.max_concurrent_threads_per_session`）；跨仓 / 前后端独立写、多 PR 或异构沙盒才并行起多个 `codex exec`。
    - **上限与防嵌套**：默认 `workspace-write` ≤ 2–3 路、`read-only` ≤ 3–4 路（超出分波次）；多路 `codex exec` 默认传 `-c agents.enabled=false` 避免“外层 × 内层”乘法并发，并按任务复杂度按需降配模型 / 推理 / 速度档（`priority` / `ultrafast` 档位额度消耗更高）。
@@ -133,7 +136,7 @@ Windows 沙盒下 `.git` 通常只读，部分测试写临时目录会触发 `EP
 ### 阶段 5：环境准备与委派编码
 - 如用户要求，先在 OA 创建或关联研发需求单。
 - 宿主机完成隔离 worktree、`git merge --no-commit` 与依赖安装（若开启 `Playwright E2E` 且目标 Web 仓库尚未安装 `@playwright/test`，由宿主机同步完成 `@playwright/test` 与浏览器二进制安装）。
-- 套用 [prompt-templates.md](./references/prompt-templates.md) 模板 3 编写执行提示词（若经过阶段 4 草图对齐，提示词须引用同步草图结论后的最新需求/技术规格），写明宿主机已完成项、文件白名单（含按需新增/修改的测试目录）、禁改项、项目硬约束（如命名门禁）、按阶段 1 锁定的 `测试策略` 注入对应规范（默认常规测试不强制先红后绿或新增 E2E；仅开启 `TDD` 时注入 `tdd` 边界与先红后绿要求，仅开启 `Playwright E2E` 时注入 `e2e-testing-patterns` POM/语义化定位器与“以需求为准禁改松断言”要求）与 `EPERM` 止损规则。
+- 套用 [prompt-templates.md](./references/prompt-templates.md) 模板 3 编写执行提示词（若经过阶段 4 草图对齐，提示词须引用同步草图结论后的最新需求/技术规格），写明宿主机已完成项、文件白名单（含按需新增/修改的测试目录）、禁改项、项目硬约束（如命名门禁）、按阶段 1 锁定的 `测试策略` 注入对应规范（默认常规测试不强制先红后绿或新增 E2E；仅开启 `TDD` 时注入 `tdd` 边界与先红后绿要求，仅开启 `Playwright E2E` 时注入 `e2e-testing-patterns` POM/语义化定位器与“以需求为准禁改松断言”要求；若前端编码或编写 E2E 前需在未启动服务上探查动态渲染 DOM 选择器与 Console 报错，可按需调用 `webapp-testing` 的 `with_server.py` 先侦察后断言，临时探测脚本测完即清不入库）与 `EPERM` 止损规则。
 - **按阶段 1 锁定的 `编码执行器` 启动编码**（Windows 用 `.ps1`，macOS / Linux 用 `.sh`）：
   - `Codex (gpt-6.1-sol)`（默认写码模型）：经 [invoke-codex.ps1](./scripts/invoke-codex.ps1) / [invoke-codex.sh](./scripts/invoke-codex.sh) 以 `workspace-write` 沙盒启动（不传 `-Model` 即默认走 `gpt-6.1-sol`，推理强度与 `service_tier` 直接继承本机 `~/.codex/config.toml`；提示词与报告沿用 `scratch/codex-<topic>-exec-prompt.md` / `codex-<topic>-exec-report.md`，核验脚本摘要输出的 `model=gpt-6.1-sol`；前后端解耦或多 PR 互不重叠时，按原则 8 并行启动多个 `codex exec`，文件集合严格零重叠、禁嵌套 Subagents）；若中途遇模型限流/异常，宿主机核对已有改动后显式加 `-Model gpt-6.3-astra` / `--model gpt-6.3-astra` 无缝升配续完剩余项。
   - `Codex (gpt-6.3-astra)`（可选高阶模型）：经 [invoke-codex.ps1](./scripts/invoke-codex.ps1)（`-Sandbox workspace-write -Model gpt-6.3-astra`）或 [invoke-codex.sh](./scripts/invoke-codex.sh)（`--sandbox workspace-write --model gpt-6.3-astra`）启动（核验脚本摘要输出的 `model=gpt-6.3-astra`）。
@@ -145,7 +148,7 @@ Windows 沙盒下 `.git` 通常只读，部分测试写临时目录会触发 `EP
 ### 阶段 6：对抗 CR、宿主机验证与双视角验收（CR 上限 3–4 轮）
 - **Code Review**：套用模板 4 **始终使用 Codex CLI（固定 `gpt-6.3-astra`）**（`invoke-codex.ps1 -Sandbox read-only` 或 `invoke-codex.sh --sandbox read-only`）审阅 `git diff <base>` 与未跟踪源码（可与宿主机测试门禁并行；若开启 `TDD` 或 `Playwright E2E`，额外核查有无照抄实现代码的同义反复断言、脆弱 CSS/XPath 或 `waitForTimeout` 硬等待，以及有无为凑通过擅自放宽需求规格断言）；主控甄别并安排当前所选编码执行器（`Codex (gpt-6.1-sol)` / `Codex (gpt-6.3-astra)` / `OpenCode` / `Qoder` / `CodeBuddy` / `ZCode`）修复 `P0/P1`（每轮先明确最小修复方案，再委派修改），循环至 `VERDICT: P0=0, P1=0` 或达轮次上限交用户拍板。
   - **非 `Codex gpt-6.3-astra` 编码执行器自动升配切回高阶模型**：若当前编码执行器不是 `Codex CLI (gpt-6.3-astra)`（包括默认 `Codex (gpt-6.1-sol)` 以及 `OpenCode` / `Qoder` / `CodeBuddy` / `ZCode`），且 CR 已执行至 **第 5 轮仍未正式通过**（仍有 `P0/P1 > 0`），宿主机核对 `git status --short` 与 `git diff --stat` 后，**自第 5 轮修复起自动升配切换编码执行器为 `Codex CLI (gpt-6.3-astra)`**（显式传 `invoke-codex.ps1 -Sandbox workspace-write -Model gpt-6.3-astra` / `invoke-codex.sh --sandbox workspace-write --model gpt-6.3-astra`）接管后续全部编码/修复任务，并简短告知用户已完成自动切换。
-- **宿主机门禁**：运行完整受影响测试、类型检查、架构/命名门禁与 `git diff --check`，补跑 Codex 沙盒内 `EPERM` 的用例；若开启 `Playwright E2E`，由宿主机启动/连接本地服务实跑完整 `playwright test` 套件（规避 CLI 沙盒端口/浏览器限制）——需求驱动断言跑红时优先定位并修复业务实现偏差，严禁为凑绿灯削弱需求断言。
+- **宿主机门禁（严格执行 `verification-before-completion` 实证门禁）**：不轻信编码执行器口头“自检已过”，宿主机必须独立核查 `git status` / `git diff` 并当场完整运行受影响测试、类型检查、生产构建（Lint 通过 ≠ 构建通过）、架构/命名门禁与 `git diff --check`，核实最新 `exit 0` 与通过计数；补跑 Codex 沙盒内 `EPERM` 的用例；本地多服务联调排障或抓取 Console/DOM 诊断时可按需调用 `webapp-testing`（`with_server.py`）；若开启 `Playwright E2E`，由宿主机启动/连接本地服务实跑完整 `playwright test` 套件（规避 CLI 沙盒端口/浏览器限制）——需求驱动断言跑红时优先定位并修复业务实现偏差，严禁为凑绿灯削弱需求断言。
 - **可选双视角迭代验收（按任务前确认的开关执行，本地优先、先 QA 后 PM）**：
   - 若用户确认**两项均跳过**，直接进入阶段 7 并显式标注「用户选择跳过」；若中途才补齐流程且此前未询问，进入本步前补问一次。
   - **验收环境路由（本地优先，不新增前置提问）**：
@@ -153,12 +156,13 @@ Windows 沙盒下 `.git` 通常只读，部分测试写临时目录会触发 `EP
     - **本地安全与反漂移护栏**：严禁本地验收直连正式服写库；开验前先核实访问入口运行的是当前工作区最新改动（排查旧进程、旧端口、未重编译产物与浏览器缓存），每轮修复后确认热更新/重构建/重启生效再复验。
     - **升级测试服硬门槛（须先经用户确认）**：先在本地清零全部可覆盖项；仅当剩余子项命中本地无法覆盖的硬缺口（公网回调/Webhook/OAuth、CI 构建或容器部署链路验证、本地缺失的测试服专有外部基础设施/密钥）或用户明确指定测试服时，向用户说明具体缺口并**经用户确认后**，再按仓库规范提测并补验对应子项（严禁在 `test` 直改、反向 cherry-pick 或绕过流水线手动覆盖测试服产物；进入测试服补验前须核对探针 SHA / 健康检查 / 迁移与配置已生效）。
   - **默认由宿主机主控（Antigravity）亲自执行**；若用户明确指定委派 Codex CLI，则套用 [prompt-templates.md](./references/prompt-templates.md) 模板 5（主控自验亦沿用模板 5 的核查维度与裁决格式）。按已开启项串行闭环：
-    1. **阶段 A · 测试工程师（QA）视角整体测试**（仅 `QA: 开启` 时执行）：从测试工程师视角整体测试本次修改的功能，核验功能主链路、边界/异常、权限与跨场景隔离、幂等/并发、接口/日志与数据落库及关联回归；输出分级问题清单与复现证据。若发现已核实的待修问题，**直接回到原开发分支修复** → 补测并跑宿主机受影响门禁 → 刷新当前验证环境并确认生效（默认本地重启/重构建/HMR 核验；仅当本轮已获用户确认走测试服补验时，才按仓库规范重提测试服并核探针 SHA）。
+    1. **阶段 A · 测试工程师（QA）视角整体测试**（仅 `QA: 开启` 时执行）：从测试工程师视角整体测试本次修改的功能，核验功能主链路、边界/异常、权限与跨场景隔离、幂等/并发、接口响应/日志/数据落库及关联回归；若本次改动涉及前端 Web 页面，在 `ego-browser` 真机功能测试的同时**联动 `ui-review` 像素几何检查**（核查桌面/移动视口无横向溢出、遮挡、裁切与无障碍硬伤；纯 UI/UX 改版专项则直接路由至 `collab-ui-workflow`）；输出分级问题清单与复现证据。若发现已核实的待修问题，**直接回到原开发分支修复** → 补测并跑宿主机受影响门禁 → 刷新当前验证环境并确认生效（默认本地重启/重构建/HMR 核验；仅当本轮已获用户确认走测试服补验时，才按仓库规范重提测试服并核探针 SHA）。
     2. **阶段 B · 产品经理（PM）视角验收**（仅 `PM: 开启` 时执行；若同时开启 QA，须在 QA 通过或本轮 QA 修复生效后执行）：从产品经理视角验收本次功能（涉及页面时统一使用本机 `ego-browser` 真实体验），核验需求目标是否闭环、操作流程、文案精简与业务语言、信息密度、空/错/加载态及项目时间/数值展示规范并截图留证。若发现已核实的体验或产品问题，**同样直接回到原开发分支修复 → 补测跑门禁 → 刷新当前验证环境并确认生效**。
     3. **跨轮复验、通过判据与收尾**：只要第 `R` 轮任一**已开启**阶段发生过代码修复并刷新了验证环境，就自动进入第 `R+1` 轮（复核本轮全部修复点 + 回归已开启阶段的受影响主链路），**直到连续一整轮所有已开启阶段均无待修问题**才判验收通过；本地全部清零且无待补验硬缺口即直接进入阶段 7（不默认追加测试服复核）。收尾时清理或列明产生的测试数据单号，**默认自动停止本次验收临时拉起的本地服务进程（严禁误杀用户原本已运行的服务）**并调用 `task.finish()`；仅当遇阻塞需用户接管或用户明确要求保留预览时，保持本地服务运行并在汇报中注明访问入口与 PID。
     4. **止损与边界**：严格在本地/已授权测试服/试点范围内操作；若发现项属于 `Non-Goals`、需要变更对外契约/产品取舍、属于纯外部阻塞（缺配置/权限/扫码或人工配合），或同一问题连续 2 轮修复仍未收敛（或出现主观样式反复摇摆），立即暂停并交用户拍板。
 
 ### 阶段 7：交付收尾
+- **遵循 `verification-before-completion` 交卷铁律**：汇报任何“已完成 / 已修复 / 测试与构建通过”结论或执行 `git commit / push / PR` 前，必须持有本轮最新实跑命令的真实退出码与输出证据，并逐条核对需求 Checklist（测试全绿 ≠ 需求达成，Lint 通过 ≠ 构建通过），严禁使用“应该没问题了”等无实证措辞。
 - 在用户授权范围内由宿主机完成 `git commit` / `push` / 创建或合并 PR、清理临时 worktree/分支、回填 OA 状态与验收摘要。
 - 汇报时先给结论、改动与验证证据（区分已通过 / 未运行 / 不适用，并注明交互草图、测试策略（常规 / TDD / Playwright E2E）、QA 与 PM 验收各自为已确认或已通过 / 阻塞 / 用户选择跳过，以及实际验收环境为 `本地` / `已授权测试服` / `本地 + 测试服补验`；若存在待确认的测试服补验缺口或应要求保留预览的本地入口与 PID 一并列明），再列出留存的 `P2/P3` 建议与待授权动作。
 
