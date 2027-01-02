@@ -1,0 +1,6 @@
+{
+  "name": "core-guardrails",
+  "displayName": "Core Guardrails",
+  "version": "1.0.0",
+  "description": "Always-on global engineering guardrails: fresh verification evidence before completion claims, and ego-browser priority over fallback browser tools."
+}

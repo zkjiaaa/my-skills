@@ -1,4 +1,4 @@
-<#
+﻿<#
 .SYNOPSIS
 Sync skills defined in skills.manifest.json to target agent directories.
 - For Antigravity (`gemini`): manages `~/.gemini/config/skills.json` (`entries` + `include_only`)
@@ -12,11 +12,13 @@ Sync skills defined in skills.manifest.json to target agent directories.
 .\scripts\sync-skills.ps1 -DryRun
 .\scripts\sync-skills.ps1
 .\scripts\sync-skills.ps1 -Skill collab-dev-workflow
+.\scripts\sync-skills.ps1 -Rules
 #>
 [CmdletBinding()]
 param(
     [switch]$Status,
     [switch]$DryRun,
+    [switch]$Rules,
     [string[]]$Skill,
     [string]$BackupRoot
 )
@@ -369,6 +371,136 @@ if ($geminiTargetProp -and ($geminiNeedsSync -or (-not $Skill))) {
             State  = $cfgState
             Action = $cfgAction
             Detail = $cfgDetail
+        })
+    }
+}
+
+# Sync always-on core-guardrails rule plugin (Antigravity + Codex) when -Rules is passed or on full sync
+$guardrailsSrcDir = Join-Path $RepoRoot "plugins\core-guardrails"
+$guardrailsRulesSrc = Join-Path $guardrailsSrcDir "rules\AGENTS.md"
+if ((Test-Path -LiteralPath $guardrailsSrcDir -PathType Container) -and (Test-Path -LiteralPath $guardrailsRulesSrc -PathType Leaf) -and ($Rules -or (-not $Skill))) {
+    # 1. Antigravity plugin target (copy real files to avoid Windows Junction issues)
+    $pluginDest = Normalize-Path (Expand-UserPath "~/.gemini/config/plugins/core-guardrails")
+    $pluginRelFiles = @("plugin.json", "README.md", "rules\AGENTS.md")
+    $pluginInSync = (Test-Path -LiteralPath $pluginDest -PathType Container)
+    if ($pluginInSync) {
+        $destItem = Get-Item -LiteralPath $pluginDest -Force
+        if ($destItem.LinkType) { $pluginInSync = $false }
+    }
+    if ($pluginInSync) {
+        foreach ($rel in $pluginRelFiles) {
+            $sf = Join-Path $guardrailsSrcDir $rel
+            if (-not (Test-Path -LiteralPath $sf -PathType Leaf)) { continue }
+            $df = Join-Path $pluginDest $rel
+            if (-not (Test-Path -LiteralPath $df -PathType Leaf)) {
+                $pluginInSync = $false
+                break
+            }
+            $sb = [System.IO.File]::ReadAllBytes($sf)
+            $db = [System.IO.File]::ReadAllBytes($df)
+            if ($sb.Length -ne $db.Length -or (-not [System.Linq.Enumerable]::SequenceEqual($sb, $db))) {
+                $pluginInSync = $false
+                break
+            }
+        }
+    }
+    if ($pluginInSync) {
+        $summary.Add([PSCustomObject]@{
+            Skill  = "(core-guardrails)"
+            Target = "gemini-plugin"
+            State  = "SYNCED"
+            Action = "NoOp"
+            Detail = $pluginDest
+        })
+    } else {
+        $pState = if (Test-Path -LiteralPath $pluginDest) { "OUT_OF_SYNC" } else { "MISSING" }
+        if ($Status) {
+            $pAction = "CheckOnly"
+        } elseif ($DryRun) {
+            $pAction = "WouldCopyPlugin"
+        } else {
+            if (Test-Path -LiteralPath $pluginDest) {
+                $destItem = Get-Item -LiteralPath $pluginDest -Force
+                if ($destItem.LinkType) {
+                    Remove-Item -LiteralPath $pluginDest -Force
+                }
+            }
+            foreach ($rel in $pluginRelFiles) {
+                $sf = Join-Path $guardrailsSrcDir $rel
+                if (-not (Test-Path -LiteralPath $sf -PathType Leaf)) { continue }
+                $df = Join-Path $pluginDest $rel
+                $dfParent = Split-Path -Path $df -Parent
+                if (-not (Test-Path -LiteralPath $dfParent -PathType Container)) {
+                    New-Item -ItemType Directory -Path $dfParent -Force | Out-Null
+                }
+                [System.IO.File]::WriteAllBytes($df, [System.IO.File]::ReadAllBytes($sf))
+            }
+            $pState = "SYNCED"
+            $pAction = "CopiedPlugin"
+        }
+        $summary.Add([PSCustomObject]@{
+            Skill  = "(core-guardrails)"
+            Target = "gemini-plugin"
+            State  = $pState
+            Action = $pAction
+            Detail = $pluginDest
+        })
+    }
+
+    # 2. Codex global AGENTS.md managed block
+    $codexAgentsPath = Normalize-Path (Expand-UserPath "~/.codex/AGENTS.md")
+    $beginMarker = "<!-- BEGIN my-skills:core-guardrails -->"
+    $endMarker = "<!-- END my-skills:core-guardrails -->"
+    $rulesBody = ([System.IO.File]::ReadAllText($guardrailsRulesSrc, [System.Text.Encoding]::UTF8)).Trim()
+    $managedBlock = "$beginMarker`n$rulesBody`n$endMarker`n"
+
+    $existingAgents = if (Test-Path -LiteralPath $codexAgentsPath -PathType Leaf) {
+        [System.IO.File]::ReadAllText($codexAgentsPath, [System.Text.Encoding]::UTF8)
+    } else { "" }
+
+    if ($existingAgents.Contains($beginMarker) -and $existingAgents.Contains($endMarker)) {
+        $rx = [regex]::new([regex]::Escape($beginMarker) + ".*?" + [regex]::Escape($endMarker) + "\r?\n?", [System.Text.RegularExpressions.RegexOptions]::Singleline)
+        $desiredAgents = $rx.Replace($existingAgents, { param($m) $managedBlock }, 1)
+    } else {
+        $stripped = $existingAgents.Trim()
+        $h2Count = ([regex]::Matches($stripped, "(?m)^## ")).Count
+        $isLegacyEgoOnly = $stripped.StartsWith("# 用户全局偏好") -and $stripped.Contains("## 浏览器操作") -and ($h2Count -eq 1) -and $stripped.Contains("ego-browser")
+        if ([string]::IsNullOrWhiteSpace($stripped) -or $isLegacyEgoOnly) {
+            $desiredAgents = $managedBlock
+        } else {
+            $desiredAgents = $managedBlock + "`n" + $existingAgents.TrimStart()
+        }
+    }
+
+    if ((Test-Path -LiteralPath $codexAgentsPath -PathType Leaf) -and ($existingAgents -ceq $desiredAgents)) {
+        $summary.Add([PSCustomObject]@{
+            Skill  = "(core-guardrails)"
+            Target = "codex-rules"
+            State  = "SYNCED"
+            Action = "NoOp"
+            Detail = $codexAgentsPath
+        })
+    } else {
+        $cState = if (Test-Path -LiteralPath $codexAgentsPath -PathType Leaf) { "OUT_OF_SYNC" } else { "MISSING" }
+        if ($Status) {
+            $cAction = "CheckOnly"
+        } elseif ($DryRun) {
+            $cAction = "WouldUpdateAgentsMd"
+        } else {
+            $codexDir = Split-Path -Path $codexAgentsPath -Parent
+            if (-not (Test-Path -LiteralPath $codexDir -PathType Container)) {
+                New-Item -ItemType Directory -Path $codexDir -Force | Out-Null
+            }
+            [System.IO.File]::WriteAllText($codexAgentsPath, $desiredAgents, $Utf8NoBom)
+            $cState = "SYNCED"
+            $cAction = "UpdatedAgentsMd"
+        }
+        $summary.Add([PSCustomObject]@{
+            Skill  = "(core-guardrails)"
+            Target = "codex-rules"
+            State  = $cState
+            Action = $cAction
+            Detail = $codexAgentsPath
         })
     }
 }

@@ -104,6 +104,36 @@ if (Test-Path -LiteralPath $SkillsRoot -PathType Container) {
     }
 }
 
+$guardrailsDir = Join-Path $RepoRoot "plugins\core-guardrails"
+if (Test-Path -LiteralPath $guardrailsDir -PathType Container) {
+    $guardrailsPluginJson = Join-Path $guardrailsDir "plugin.json"
+    $guardrailsAgentsMd = Join-Path $guardrailsDir "rules\AGENTS.md"
+    if (-not (Test-Path -LiteralPath $guardrailsPluginJson -PathType Leaf)) {
+        $errors.Add("[core-guardrails] Missing plugin.json")
+    } else {
+        try {
+            $pdata = ([System.IO.File]::ReadAllText($guardrailsPluginJson, [System.Text.Encoding]::UTF8)) | ConvertFrom-Json
+            if ([string]::IsNullOrWhiteSpace([string]$pdata.name)) {
+                $errors.Add("[core-guardrails] plugin.json missing non-empty 'name'.")
+            }
+        } catch {
+            $errors.Add("[core-guardrails] Invalid plugin.json: $($_.Exception.Message)")
+        }
+    }
+    if (-not (Test-Path -LiteralPath $guardrailsAgentsMd -PathType Leaf)) {
+        $errors.Add("[core-guardrails] Missing rules/AGENTS.md")
+    } else {
+        $rBytes = [System.IO.File]::ReadAllBytes($guardrailsAgentsMd)
+        if ($rBytes.Length -ge 3 -and $rBytes[0] -eq 0xEF -and $rBytes[1] -eq 0xBB -and $rBytes[2] -eq 0xBF) {
+            $errors.Add("[core-guardrails] rules/AGENTS.md contains a UTF-8 BOM.")
+        }
+        $rText = [System.IO.File]::ReadAllText($guardrailsAgentsMd, [System.Text.Encoding]::UTF8)
+        if ($rText -match '\A---\r?\n') {
+            $errors.Add("[core-guardrails] rules/AGENTS.md must be plain Markdown without YAML frontmatter.")
+        }
+    }
+}
+
 foreach ($w in $warnings) {
     Write-Warning $w
 }

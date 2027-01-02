@@ -14,9 +14,11 @@ my-skills/
 ├── skills/                      # 所有自建 Skill 源码（按 5 个一级分类目录组织）
 │   ├── overseas-product/        # 出海与新站从 0 到 1 模块化套件（1 总控 + 5 阶段）
 │   ├── dev-ui/                  # 通用研发协作、UI 设计/审查、演示视频与产品调研（7 个）
-│   ├── qa-testing/              # 测试驱动、Web 调试排障、E2E 回归工程与完工实证门禁（4 个）
+│   ├── qa-testing/              # 深模块边界、测试驱动、Web 调试排障、E2E 回归工程与完工实证门禁（5 个）
 │   ├── company-work/            # 公司 OA、飞书、文档结构、发版与阿里云/证书运维（7 个）
 │   └── tooling/                 # 本机开发环境与基建工具（mcpproxy-setup、gemlatch-delegation）
+├── plugins/
+│   └── core-guardrails/         # 全局常驻工程底线规则插件（完工实证铁律 + ego-browser 优先级，双端同步）
 ├── scripts/
 │   ├── sync-skills.ps1          # Windows 同步（skills.json 按分类父目录自动分组，其余端建 Junction）
 │   ├── sync-skills.sh           # macOS / Linux 同步与校验（自动拍平软链接到各端；支持 --status / --dry-run）
@@ -52,6 +54,7 @@ my-skills/
 | `overseas-product/product-payment-mor` | `gemini` + `codex` + `agents` | Stage 4 全球支付与权益（合规四件套、主商店复用决策树、DB+Webhook / 无库激活码双模式、Creem + 支付宝参考手册） |
 | `overseas-product/product-analytics-indexing` | `gemini` + `codex` + `agents` | Stage 5 三层埋点与搜索收录（生产域名脚本守卫、4 步漏斗与隐私脱敏、GSC / Bing / IndexNow 主动推送） |
 | `overseas-product/product-growth-iteration` | `gemini` + `codex` + `agents` | Stage 6 `$0` 冷启动与迭代止损（品类路由、双周搜索词与录屏复盘、45–60 天转向或归档止损铁律） |
+| `qa-testing/codebase-design` | `gemini` + `codex` + `agents` | 深模块与测试边界（Seam）架构设计规范：供 `tdd` 与模块重构统一界定接口深度、Seam 与可测试性（来源 `mattpocock/skills`） |
 | `qa-testing/tdd` | `gemini` + `codex` + `agents` | 需求驱动测试先行（Red-Green-Refactor）：锁定公共接口边界 Seams，禁写同义反复与实现耦合测试（来源 `mattpocock/skills`） |
 | `qa-testing/webapp-testing` | `gemini` + `codex` + `agents` | 本地 Web 应用自动化测试与排障工具箱：多服务启停托管（`with_server.py`）与 Playwright DOM/Console 先侦察后断言（来源 `anthropics/skills`） |
 | `qa-testing/e2e-testing-patterns` | `gemini` + `codex` + `agents` | 生产级 Playwright / Cypress E2E 回归测试工程规范：Page Object Model、Fixtures 数据隔离与防 Flaky 稳定性治理（来源 `wshobson/agents`） |
@@ -83,17 +86,19 @@ git commit -m "feat(collab-dev-workflow): ..."
 ### 3. 同步与检查映射状态
 
 ```powershell
-# Windows: 查看当前映射状态 / 演练 / 执行同步
+# Windows: 查看当前映射状态 / 演练 / 执行同步（-Rules 可单独同步全局常驻底线规则）
 .\scripts\sync-skills.ps1 -Status
 .\scripts\sync-skills.ps1 -DryRun
 .\scripts\sync-skills.ps1
+.\scripts\sync-skills.ps1 -Rules
 ```
 
 ```bash
-# macOS / Linux: 校验并拍平同步软链接（支持一级分类目录）
+# macOS / Linux: 校验并拍平同步软链接（支持一级分类目录；--rules 同步全局常驻底线规则）
 ./scripts/sync-skills.sh --status
 ./scripts/sync-skills.sh --dry-run
 ./scripts/sync-skills.sh
+./scripts/sync-skills.sh --rules
 ```
 
 ## 新机部署 MCPProxy 与上游 MCP（`mcpproxy-setup` 技能）

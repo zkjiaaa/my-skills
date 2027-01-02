@@ -4,7 +4,7 @@
 # symlinks under each target directory (~/.gemini/config/skills, ~/.codex/skills, ~/.agents/skills).
 #
 # Usage:
-#   ./scripts/sync-skills.sh [--status] [--dry-run] [--skill <name>]...
+#   ./scripts/sync-skills.sh [--status] [--dry-run] [--rules] [--skill <name>]...
 
 set -euo pipefail
 
@@ -14,6 +14,7 @@ BACKUP_ROOT="$HOME/.skill-backups/$(date +%Y%m%d-%H%M%S)"
 
 STATUS_ONLY=0
 DRY_RUN=0
+SYNC_RULES=0
 FILTER_SKILLS=()
 
 while [[ $# -gt 0 ]]; do
@@ -24,6 +25,10 @@ while [[ $# -gt 0 ]]; do
       ;;
     --dry-run)
       DRY_RUN=1
+      shift
+      ;;
+    --rules)
+      SYNC_RULES=1
       shift
       ;;
     --skill)
@@ -45,7 +50,7 @@ while [[ $# -gt 0 ]]; do
   esac
 done
 
-python3 - "$REPO_ROOT" "$MANIFEST_PATH" "$BACKUP_ROOT" "$STATUS_ONLY" "$DRY_RUN" "${FILTER_SKILLS[@]+"${FILTER_SKILLS[@]}"}" <<'PY'
+python3 - "$REPO_ROOT" "$MANIFEST_PATH" "$BACKUP_ROOT" "$STATUS_ONLY" "$DRY_RUN" "$SYNC_RULES" "${FILTER_SKILLS[@]+"${FILTER_SKILLS[@]}"}" <<'PY'
 import json
 import os
 import re
@@ -58,7 +63,8 @@ manifest_path = Path(sys.argv[2])
 backup_root = Path(sys.argv[3])
 status_only = sys.argv[4] == "1"
 dry_run = sys.argv[5] == "1"
-filter_skills = set(sys.argv[6:])
+sync_rules = sys.argv[6] == "1"
+filter_skills = set(sys.argv[7:])
 
 manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
 targets = manifest.get("targets", {})
@@ -130,6 +136,30 @@ if skills_root.is_dir():
 for w in warnings:
     print(f"WARNING: {w}", file=sys.stderr)
 
+# Validate core-guardrails plugin if present
+guardrails_dir = (repo_root / "plugins" / "core-guardrails").resolve()
+guardrails_plugin_json = guardrails_dir / "plugin.json"
+guardrails_agents_md = guardrails_dir / "rules" / "AGENTS.md"
+if guardrails_dir.is_dir():
+    if not guardrails_plugin_json.is_file():
+        errors.append("[core-guardrails] Missing plugin.json")
+    else:
+        try:
+            pdata = json.loads(guardrails_plugin_json.read_text(encoding="utf-8"))
+            if not str(pdata.get("name", "")).strip():
+                errors.append("[core-guardrails] plugin.json missing non-empty 'name'.")
+        except Exception as exc:
+            errors.append(f"[core-guardrails] Invalid plugin.json: {exc}")
+    if not guardrails_agents_md.is_file():
+        errors.append("[core-guardrails] Missing rules/AGENTS.md")
+    else:
+        raw_rules = guardrails_agents_md.read_bytes()
+        if raw_rules.startswith(b"\xef\xbb\xbf"):
+            errors.append("[core-guardrails] rules/AGENTS.md contains a UTF-8 BOM.")
+        rules_text = raw_rules.decode("utf-8")
+        if re.match(r"\A---\r?\n", rules_text):
+            errors.append("[core-guardrails] rules/AGENTS.md must be plain Markdown without YAML frontmatter.")
+
 if errors:
     for e in errors:
         print(f"ERROR: {e}", file=sys.stderr)
@@ -143,6 +173,8 @@ for entry in skills:
     name = entry["name"]
     if filter_skills and name not in filter_skills:
         continue
+    if not filter_skills and sync_rules:
+        pass
     src = (repo_root / entry["path"]).resolve()
     for target_key in entry.get("targets", []):
         target_base = Path(os.path.expanduser(targets[target_key])).resolve()
@@ -181,6 +213,78 @@ for entry in skills:
                 target_base.mkdir(parents=True, exist_ok=True)
                 dest.symlink_to(src)
                 rows.append((name, target_key, "LINKED", "Linked", str(src)))
+
+# Sync always-on core-guardrails rule plugin (Antigravity + Codex) when --rules is passed or on full unfiltered sync
+if guardrails_dir.is_dir() and (sync_rules or not filter_skills):
+    # 1. Antigravity plugin target: copy real files into ~/.gemini/config/plugins/core-guardrails/
+    plugin_dest = Path(os.path.expanduser("~/.gemini/config/plugins/core-guardrails"))
+    plugin_files = ["plugin.json", "README.md", "rules/AGENTS.md"]
+    in_sync = plugin_dest.is_dir() and not plugin_dest.is_symlink()
+    if in_sync:
+        for rel in plugin_files:
+            src_f = guardrails_dir / rel
+            dst_f = plugin_dest / rel
+            if not src_f.is_file():
+                continue
+            if not dst_f.is_file() or dst_f.read_bytes() != src_f.read_bytes():
+                in_sync = False
+                break
+    if in_sync:
+        rows.append(("(core-guardrails)", "gemini-plugin", "SYNCED", "NoOp", str(plugin_dest)))
+    else:
+        state = "MISSING" if not plugin_dest.exists() else "OUT_OF_SYNC"
+        if status_only:
+            rows.append(("(core-guardrails)", "gemini-plugin", state, "CheckOnly", str(plugin_dest)))
+        elif dry_run:
+            rows.append(("(core-guardrails)", "gemini-plugin", state, "WouldCopyPlugin", str(plugin_dest)))
+        else:
+            if plugin_dest.is_symlink():
+                plugin_dest.unlink()
+            for rel in plugin_files:
+                src_f = guardrails_dir / rel
+                if not src_f.is_file():
+                    continue
+                dst_f = plugin_dest / rel
+                dst_f.parent.mkdir(parents=True, exist_ok=True)
+                dst_f.write_bytes(src_f.read_bytes())
+            rows.append(("(core-guardrails)", "gemini-plugin", "SYNCED", "CopiedPlugin", str(plugin_dest)))
+
+    # 2. Codex global AGENTS.md managed block
+    codex_agents = Path(os.path.expanduser("~/.codex/AGENTS.md"))
+    begin_marker = "<!-- BEGIN my-skills:core-guardrails -->"
+    end_marker = "<!-- END my-skills:core-guardrails -->"
+    rules_body = guardrails_agents_md.read_text(encoding="utf-8").strip()
+    managed_block = f"{begin_marker}\n{rules_body}\n{end_marker}\n"
+
+    existing_text = codex_agents.read_text(encoding="utf-8") if codex_agents.is_file() else ""
+    if begin_marker in existing_text and end_marker in existing_text:
+        pattern = re.compile(re.escape(begin_marker) + r".*?" + re.escape(end_marker) + r"\r?\n?", flags=re.S)
+        desired_text = pattern.sub(lambda _: managed_block, existing_text, count=1)
+    else:
+        stripped = existing_text.strip()
+        is_legacy_ego_only = (
+            stripped.startswith("# 用户全局偏好")
+            and "## 浏览器操作" in stripped
+            and stripped.count("\n## ") == 1
+            and "ego-browser" in stripped
+        )
+        if not stripped or is_legacy_ego_only:
+            desired_text = managed_block
+        else:
+            desired_text = managed_block + "\n" + existing_text.lstrip()
+
+    if existing_text == desired_text and codex_agents.is_file():
+        rows.append(("(core-guardrails)", "codex-rules", "SYNCED", "NoOp", str(codex_agents)))
+    else:
+        c_state = "MISSING" if not codex_agents.is_file() else "OUT_OF_SYNC"
+        if status_only:
+            rows.append(("(core-guardrails)", "codex-rules", c_state, "CheckOnly", str(codex_agents)))
+        elif dry_run:
+            rows.append(("(core-guardrails)", "codex-rules", c_state, "WouldUpdateAgentsMd", str(codex_agents)))
+        else:
+            codex_agents.parent.mkdir(parents=True, exist_ok=True)
+            codex_agents.write_text(desired_text, encoding="utf-8")
+            rows.append(("(core-guardrails)", "codex-rules", "SYNCED", "UpdatedAgentsMd", str(codex_agents)))
 
 if rows:
     w_skill = max(len("Skill"), max(len(r[0]) for r in rows))

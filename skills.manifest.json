@@ -208,6 +208,16 @@
       "notes": "Stage 6 冷启动与迭代止损：按品类路由 $0 外链渠道、双周搜索词与录屏复盘、45-60 天转向或归档止损铁律"
     },
     {
+      "name": "codebase-design",
+      "path": "skills/qa-testing/codebase-design",
+      "targets": [
+        "gemini",
+        "codex",
+        "agents"
+      ],
+      "notes": "深模块与测试边界（Seam）架构设计规范：供 tdd 与模块重构统一界定接口深度、Seam 与可测试性（来源：mattpocock/skills）"
+    },
+    {
       "name": "tdd",
       "path": "skills/qa-testing/tdd",
       "targets": [
